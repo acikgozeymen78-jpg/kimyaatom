@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuantum & Atom Fiziği Laboratuvarı — 118 Element</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#06080c',
+                            900: '#0b0f17',
+                            850: '#0f1520',
+                            800: '#141c2b',
+                            700: '#1e293b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-primary: #06080c;
+            --bg-panel: rgba(11, 15, 23, 0.92);
+            --border-hairline: #1e293b;
+            --border-active: #38bdf8;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            background-image:
+                linear-gradient(to right, rgba(30, 41, 59, 0.14) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.14) 1px, transparent 1px);
+            background-size: 32px 32px;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Keskin Bilimsel Panel Yapısı */
+        .lab-panel {
+            background: var(--bg-panel);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid #1e293b;
+            border-radius: 3px;
+        }
+
+        .lab-subpanel {
+            background: rgba(6, 8, 12, 0.72);
+            border: 1px solid #1e293b;
+            border-radius: 2px;
+        }
+
+        /* Minimalist Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #06080c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 2px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* 18 Sütunlu Periyodik Tablo Matrisi */
+        .periodic-matrix {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(52px, 1fr));
+            gap: 3px;
+            min-width: 1020px;
+        }
+
+        /* Element Hücreleri (Ciddi, Keskin Köşeli, Telemetri Odaklı) */
+        .el-cell {
+            aspect-ratio: 1 / 1.08;
+            border-radius: 2px;
+            padding: 4px 5px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.2s ease, opacity 0.18s ease;
+            position: relative;
+            user-select: none;
+            background-color: #0b0f17;
+            border: 1px solid #1e293b;
+        }
+
+        .el-cell:hover {
+            transform: scale(1.12);
+            z-index: 30;
+            border-color: #e2e8f0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+        }
+
+        .el-cell.el-dimmed {
+            opacity: 0.16;
+            filter: grayscale(85%);
+        }
+
+        .el-cell.el-selected-compare {
+            border-color: #38bdf8 !important;
+            box-shadow: inset 0 0 0 1px #38bdf8;
+        }
+
+        /* Bilimsel Kategori Renk Kodları (Düşük Doygunluklu Ciddi Tonlar) */
+        .cat-alkali     { background: linear-gradient(180deg, rgba(127, 29, 29, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #dc2626; }
+        .cat-alkaline   { background: linear-gradient(180deg, rgba(124, 45, 18, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #ea580c; }
+        .cat-transition { background: linear-gradient(180deg, rgba(113, 63, 18, 0.32) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #ca8a04; }
+        .cat-basic      { background: linear-gradient(180deg, rgba(20, 83, 45, 0.36) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #16a34a; }
+        .cat-semimetal  { background: linear-gradient(180deg, rgba(17, 94, 89, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #0d9488; }
+        .cat-nonmetal   { background: linear-gradient(180deg, rgba(30, 58, 138, 0.40) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #2563eb; }
+        .cat-halogen    { background: linear-gradient(180deg, rgba(88, 28, 135, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #9333ea; }
+        .cat-noble      { background: linear-gradient(180deg, rgba(131, 24, 67, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #db2777; }
+        .cat-lanthanide { background: linear-gradient(180deg, rgba(49, 46, 129, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #4f46e5; }
+        .cat-actinide   { background: linear-gradient(180deg, rgba(76, 29, 149, 0.38) 0%, rgba(15, 21, 32, 0.92) 100%); border-top: 2px solid #7c3aed; }
+
+        /* Termodinamik Faz Renkleri */
+        .phase-solid   { background: #0f172a !important; border-color: #475569 !important; border-top: 2px solid #94a3b8 !important; }
+        .phase-liquid  { background: rgba(12, 74, 110, 0.65) !important; border-color: #0284c7 !important; border-top: 2px solid #38bdf8 !important; }
+        .phase-gas     { background: rgba(127, 29, 29, 0.55) !important; border-color: #b91c1c !important; border-top: 2px solid #f87171 !important; }
+        .phase-unknown { background: rgba(15, 23, 42, 0.45) !important; border-color: #1e293b !important; border-style: dashed !important; }
+
+        /* Hassas Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: #1e293b;
+            border-radius: 1px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 13px;
+            width: 8px;
+            border-radius: 1px;
+            background: #38bdf8;
+            border: 1px solid #e0f2fe;
+            cursor: pointer;
+            margin-top: -4.5px;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            background: #7dd3fc;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- ÜST BİLİMSEL TELEMETRİ VE KONTROL BAŞLIĞI -->
+    <header class="lab-panel sticky top-0 z-40 border-x-0 border-t-0">
+        <div class="max-w-[1760px] mx-auto px-4 py-2.5 flex flex-col xl:flex-row items-center justify-between gap-3">
+            
+            <!-- Kurumsal Başlık & Sistem Durumu -->
+            <div class="flex items-center justify-between w-full xl:w-auto gap-4">
+                <div class="flex items-center gap-3">
+                    <!-- Özel Teknik SVG Atom & Dalga İkonu -->
+                    <div class="w-9 h-9 bg-obsidian-950 border border-slate-700 flex items-center justify-center rounded-[2px]">
+                        <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                            <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(30 12 12)"/>
+                            <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(-30 12 12)"/>
+                            <ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(90 12 12)"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-base font-bold tracking-wide text-slate-100 uppercase">
+                                Kuantum & Atom Fiziği Laboratuvarı — 118 Element
+                            </h1>
+                            <span class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-sky-950/80 text-sky-300 border border-sky-800/70 rounded-[2px]">
+                                IUPAC / NIST STD
+                            </span>
+                        </div>
+                        <p class="text-[11px] font-mono text-slate-400">
+                            3B Kuantum Orbital Yoğunluğu • Spektral Emisyon Analizi • Termodinamik Faz Matrisi
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Mobil Karşılaştırma Butonu -->
+                <button onclick="toggleCompareDrawer()" id="btn-compare-mobile" class="xl:hidden px-2.5 py-1.5 text-xs font-mono bg-obsidian-950 border border-slate-700 text-slate-200 hover:border-sky-400 rounded-[2px]">
+                    ⚖️ Karşılaştır (<span class="compare-count">0</span>/2)
+                </button>
+            </div>
+
+            <!-- Kontrol Parametreleri: Arama, Görünüm Modu, Sıcaklık, Karşılaştırma -->
+            <div class="flex flex-wrap items-center justify-center xl:justify-end gap-2.5 w-full xl:w-auto">
+                
+                <!-- Element Arama -->
+                <div class="relative w-full sm:w-52">
+                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 font-mono text-xs">⌕</span>
+                    <input id="search-input" type="text" placeholder="Z, Sembol veya İsim (ör. Au, 79)..."
+                        class="w-full pl-7 pr-6 py-1.5 bg-obsidian-950 border border-slate-700/90 rounded-[2px] text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400">
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-mono">✕</button>
+                </div>
+
+                <!-- 4 Modlu Veri Haritası Seçici -->
+                <div class="flex bg-obsidian-950 p-0.5 border border-slate-700/90 rounded-[2px] text-[11px] font-medium overflow-x-auto">
+                    <button onclick="setMatrixMode('category')" id="mode-category" class="px-2.5 py-1 rounded-[2px] bg-slate-800 text-sky-300 border border-slate-600/80 whitespace-nowrap transition">
+                        Kimyasal Sınıf
+                    </button>
+                    <button onclick="setMatrixMode('phase')" id="mode-phase" class="px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+                        Termodinamik Hal
+                    </button>
+                    <button onclick="setMatrixMode('electronegativity')" id="mode-electronegativity" class="px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+                        Elektronegatiflik
+                    </button>
+                    <button onclick="setMatrixMode('radius')" id="mode-radius" class="px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+                        Atom Yarıçapı
+                    </button>
+                </div>
+
+                <!-- Termodinamik Sıcaklık Kontrolü (0 K - 6000 K) -->
+                <div class="flex items-center gap-2.5 bg-obsidian-950 px-2.5 py-1 border border-slate-700/90 rounded-[2px]">
+                    <span class="text-[11px] font-mono text-slate-400">T:</span>
+                    <input id="temp-slider" type="range" min="0" max="6000" value="298" class="w-24 sm:w-28">
+                    <div class="font-mono text-right min-w-[82px] leading-tight">
+                        <div id="temp-k" class="text-xs font-bold text-sky-400">298 K</div>
+                        <div id="temp-c" class="text-[10px] text-slate-400">24.9 °C</div>
+                    </div>
+                    <button onclick="resetTemperature()" class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 rounded-[2px]" title="Standart Ortam Sıcaklığı (298 K)">
+                        STP
+                    </button>
+                </div>
+
+                <!-- Karşılaştırma Çekmecesi Tetikleyici (Masaüstü) -->
+                <button onclick="toggleCompareDrawer()" class="hidden xl:flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono bg-obsidian-950 hover:bg-slate-900 border border-slate-700 hover:border-sky-400 text-slate-200 rounded-[2px] transition">
+                    <span>⚖️</span>
+                    <span>Karşılaştır (<span class="compare-count">0</span>/2)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Alt Şerit: Kategori Filtreleri ve Aktif Mod Lejantı -->
+        <div class="border-t border-slate-800/90 bg-obsidian-950/90">
+            <div class="max-w-[1760px] mx-auto px-4 py-1.5 flex items-center justify-between gap-3 overflow-x-auto">
+                <div id="category-bar" class="flex items-center gap-1 text-[11px]">
+                    <button onclick="setCategoryFilter('ALL')" data-cat="ALL" class="cat-btn px-2 py-0.5 rounded-[2px] font-mono bg-slate-800 text-white border border-slate-500 whitespace-nowrap">
+                        TÜMÜ [118]
+                    </button>
+                    <!-- JS ile doldurulacak -->
+                </div>
+
+                <!-- Dinamik Mod Lejantı -->
+                <div id="matrix-legend" class="hidden lg:flex items-center gap-3 text-[11px] font-mono text-slate-400 pl-3 border-l border-slate-800 whitespace-nowrap">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-800 border border-slate-400 inline-block"></span> KATI</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-900 border border-sky-400 inline-block"></span> SIVI</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-red-950 border border-red-400 inline-block"></span> GAZ</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- YAN YANA ELEMENT KARŞILAŞTIRMA ÇEKMECESİ -->
+    <section id="compare-drawer" class="hidden border-b border-slate-700 bg-obsidian-900/95 backdrop-blur-md">
+        <div class="max-w-[1760px] mx-auto px-4 py-4">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 bg-sky-400"></span>
+                    <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-200">
+                        Karşılaştırmalı Fiziksel & Kuantum Parametre Analizi
+                    </h2>
+                    <span class="text-[11px] text-slate-400">(Tablodaki hücrelerin sağ üstündeki <kbd class="px-1 bg-slate-800 border border-slate-600 text-[10px]">+</kbd> simgesiyle en fazla 2 element seçin)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="clearComparison()" class="px-2 py-1 text-[11px] font-mono text-slate-400 hover:text-white border border-slate-700 rounded-[2px]">Temizle</button>
+                    <button onclick="toggleCompareDrawer()" class="px-2 py-1 text-[11px] font-mono bg-slate-800 text-slate-200 border border-slate-600 rounded-[2px]">Kapat ✕</button>
+                </div>
+            </div>
+            <div id="compare-content" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ANA PERİYODİK TABLO MATRİSİ -->
+    <main class="flex-grow max-w-[1760px] w-full mx-auto px-3 sm:px-5 py-4 overflow-x-auto">
+        <div id="periodic-table" class="periodic-matrix mx-auto">
+            <!-- 118 Element Hücresi JS ile Oluşturulacak -->
+        </div>
+
+        <!-- Alt Bilimsel Dipnot & Kısayol Çubuğu -->
+        <footer class="mt-5 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-slate-400">
+            <div>
+                NOT: Hücreye tıklayarak <span class="text-sky-400">3B Kuantum Orbital & Çekirdek Simülatörünü</span> başlatın. Hücre sağ üstündeki <span class="text-slate-200">[+]</span> butonu karşılaştırma listesine ekler.
+            </div>
+            <div class="flex items-center gap-4">
+                <span>[← / →] Önceki / Sonraki Z</span>
+                <span>[ESC] Laboratuvarı Kapat</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- TAM EKRAN 3B KUANTUM & ATOM FİZİĞİ SİMÜLATÖRÜ (ANALYTICAL VIEWPORT)   -->
+    <!-- ===================================================================== -->
+    <div id="simulator-modal" class="fixed inset-0 z-50 hidden bg-obsidian-950 flex-col lg:flex-row overflow-hidden">
+        
+        <!-- SOL / ORTA: 3B WEBGL ANALİTİK SAHNE -->
+        <div id="canvas-container" class="relative flex-grow h-[52vh] lg:h-full w-full cursor-grab active:cursor-grabbing bg-obsidian-950">
+            
+            <!-- Üst Sol HUD: Element Navigasyonu & Koordinat Telemetrisi -->
+            <div class="absolute top-3 left-3 right-3 lg:right-auto z-20 flex items-center justify-between lg:justify-start gap-2 pointer-events-none">
+                <div class="lab-panel px-3 py-2 flex items-center gap-3 pointer-events-auto shadow-2xl">
+                    <button onclick="stepElement(-1)" title="Önceki Element (Sol Ok)" class="px-2 py-1 bg-obsidian-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs rounded-[2px] transition">
+                        ◀ Z-1
+                    </button>
+                    <div class="flex items-center gap-2.5 min-w-[165px] justify-center border-x border-slate-800 px-3">
+                        <span id="hud-z" class="font-mono text-xs font-bold px-1.5 py-0.5 bg-sky-950 text-sky-300 border border-sky-800 rounded-[2px]">Z=79</span>
+                        <div>
+                            <div id="hud-name" class="text-sm font-bold text-white leading-none">Altın (Au)</div>
+                            <div id="hud-sub" class="text-[10px] font-mono text-slate-400 mt-0.5">196.967 u • d-bloku</div>
+                        </div>
+                    </div>
+                    <button onclick="stepElement(1)" title="Sonraki Element (Sağ Ok)" class="px-2 py-1 bg-obsidian-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs rounded-[2px] transition">
+                        Z+1 ▶
+                    </button>
+                </div>
+
+                <!-- Kamera Önayarları (Masaüstü) -->
+                <div class="hidden xl:flex items-center gap-1 lab-panel p-1 pointer-events-auto text-[11px] font-mono">
+                    <button onclick="setCameraPreset('isometric')" class="px-2 py-1 hover:bg-slate-800 text-slate-300 rounded-[2px] transition">İzometrik</button>
+                    <button onclick="setCameraPreset('nucleus')" class="px-2 py-1 hover:bg-slate-800 text-rose-300 rounded-[2px] transition">Çekirdek Zoom</button>
+                    <button onclick="setCameraPreset('plane')" class="px-2 py-1 hover:bg-slate-800 text-sky-300 rounded-[2px] transition">Yörünge Düzlemi</button>
+                </div>
+
+                <!-- Mobil Kapat Butonu -->
+                <button onclick="closeSimulator()" class="lg:hidden pointer-events-auto px-3 py-2 bg-red-950 border border-red-700 text-red-200 font-mono text-xs font-bold rounded-[2px]">
+                    KAPAT ✕
+                </button>
+            </div>
+
+            <!-- Üst Sağ Sahne Telemetri Göstergesi (3B Sahne İçi) -->
+            <div class="hidden sm:block absolute top-3 right-3 z-20 pointer-events-none">
+                <div class="lab-panel px-3 py-2 font-mono text-[10px] text-slate-400 space-y-1 text-right">
+                    <div class="text-slate-200 font-semibold">3B KOORDİNAT & PARÇACIK TELEMETRİSİ</div>
+                    <div>PROTON (p⁺): <span id="tele-p" class="text-rose-400 font-bold">79</span> | NÖTRON (n⁰): <span id="tele-n" class="text-slate-200 font-bold">118</span></div>
+                    <div>ELEKTRON (e⁻): <span id="tele-e" class="text-sky-400 font-bold">79</span> | NET YÜK: <span id="tele-q" class="text-amber-300 font-bold">0</span></div>
+                    <div id="tele-event" class="text-emerald-400">DURUM: TEMEL HAL (GROUND STATE)</div>
+                </div>
+            </div>
+
+            <!-- Alt Sol 3B Simülasyon Kontrol Konsolu -->
+            <div class="absolute bottom-3 left-3 right-3 lg:right-auto z-20 pointer-events-none flex flex-col gap-2">
+                <div class="lab-panel p-2.5 pointer-events-auto shadow-2xl flex flex-wrap items-center gap-2.5 max-w-3xl">
+                    
+                    <!-- 3 Görselleştirme Modu Seçici -->
+                    <div class="flex bg-obsidian-950 p-0.5 border border-slate-700 rounded-[2px] text-[11px] font-mono">
+                        <button onclick="setSimVisualMode('quantum')" id="sim-mode-quantum" class="px-2.5 py-1 rounded-[2px] bg-sky-900/80 text-sky-200 border border-sky-500/60 font-semibold transition">
+                            Kuantum Orbital
+                        </button>
+                        <button onclick="setSimVisualMode('shell')" id="sim-mode-shell" class="px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 transition">
+                            Yarı-Klasik Kabuk
+                        </button>
+                        <button onclick="setSimVisualMode('decay')" id="sim-mode-decay" class="px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 transition">
+                            Radyoaktif Bozunma
+                        </button>
+                    </div>
+
+                    <!-- Foton Uyarımı (Excitation) Butonu -->
+                    <button onclick="triggerPhotonExcitation()" class="px-2.5 py-1 bg-amber-950/90 hover:bg-amber-900 border border-amber-500/70 text-amber-200 font-mono text-[11px] font-semibold rounded-[2px] flex items-center gap-1.5 transition" title="Dış kabuk elektronuna foton göndererek uyarılma ve spektral emisyon gözlemle">
+                        <span>⚡ Foton Uyarımı (hν)</span>
+                    </button>
+
+                    <!-- Çekirdek Kesit / X-Ray & Eksen Izgarası -->
+                    <div class="flex items-center gap-2 border-l border-slate-800 pl-2.5 text-[11px] font-mono text-slate-300">
+                        <label class="flex items-center gap-1 cursor-pointer select-none">
+                            <input id="chk-xray" type="checkbox" onchange="toggleNucleusXRay()" class="accent-sky-400">
+                            <span>Çekirdek Kesit</span>
+                        </label>
+                        <label class="flex items-center gap-1 cursor-pointer select-none">
+                            <input id="chk-axes" type="checkbox" checked onchange="toggleCoordinateAxes()" class="accent-sky-400">
+                            <span>X/Y/Z Ekseni</span>
+                        </label>
+                    </div>
+
+                    <!-- Simülasyon Hızı -->
+                    <div class="flex items-center gap-1.5 border-l border-slate-800 pl-2.5 font-mono text-[11px]">
+                        <button onclick="toggleSimPause()" id="btn-sim-pause" class="px-2 py-0.5 bg-obsidian-950 border border-slate-700 text-slate-200 rounded-[2px]">
+                            ❚❚
+                        </button>
+                        <input id="sim-speed" type="range" min="0" max="3" step="0.1" value="1" class="w-16">
+                        <span id="sim-speed-label" class="text-slate-300 w-7">1.0x</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAĞ PANEL: BİLİMSEL ANALİZ, EMİSYON SPEKTRUMU VE İYONİZASYON KONTROLÜ -->
+        <aside class="lab-panel w-full lg:w-[440px] xl:w-[470px] h-[48vh] lg:h-full border-y-0 border-r-0 flex flex-col z-30">
+            
+            <!-- Üst Element Künye Başlığı -->
+            <div class="p-3.5 border-b border-slate-800 bg-obsidian-900 flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="side-badge" class="w-14 h-14 flex flex-col items-center justify-center border border-slate-600 bg-obsidian-950 rounded-[2px]">
+                        <span id="side-z" class="text-[10px] font-mono text-slate-400 leading-none">79</span>
+                        <span id="side-symbol" class="text-2xl font-bold text-white leading-tight">Au</span>
+                        <span id="side-mass" class="text-[9px] font-mono text-slate-400 leading-none">196.97</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="side-name" class="text-lg font-bold text-white tracking-tight">Altın</h2>
+                            <span id="side-phase" class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 text-slate-200 border border-slate-600 rounded-[2px]">KATI</span>
+                        </div>
+                        <div id="side-meta" class="text-[11px] font-mono text-sky-400 mt-0.5">Geçiş Metali • Periyot 6 • Grup 11</div>
+                        <div id="side-config" class="text-[11px] font-mono text-slate-300 mt-0.5">[Xe] 4f¹⁴ 5d¹⁰ 6s¹</div>
+                    </div>
+                </div>
+
+                <button onclick="closeSimulator()" class="hidden lg:flex items-center justify-center w-8 h-8 bg-obsidian-950 hover:bg-red-950 border border-slate-700 hover:border-red-600 text-slate-300 hover:text-red-200 font-mono text-xs rounded-[2px] transition" title="Laboratuvarı Kapat (ESC)">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Görünür Işık Emisyon Spektrumu Barı (nm) -->
+            <div class="px-3.5 py-2.5 border-b border-slate-800 bg-obsidian-950/90">
+                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
+                    <span>ATOMİK EMİSYON SPEKTRUMU (380 nm – 750 nm)</span>
+                    <span id="spectrum-peaks" class="text-sky-300">λ: 479, 583, 627 nm</span>
+                </div>
+                <canvas id="spectrum-canvas" height="22" class="w-full h-[22px] border border-slate-700 rounded-[2px] block"></canvas>
+            </div>
+
+            <!-- Panel Sekmeleri -->
+            <div class="grid grid-cols-3 border-b border-slate-800 bg-obsidian-950 text-[11px] font-mono">
+                <button onclick="switchSideTab('quantum')" id="stab-quantum" class="py-2 text-sky-400 border-b-2 border-sky-400 font-semibold transition">
+                    KUANTUM & KABUK
+                </button>
+                <button onclick="switchSideTab('properties')" id="stab-properties" class="py-2 text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
+                    FİZİKSEL VERİLER
+                </button>
+                <button onclick="switchSideTab('ionization')" id="stab-ionization" class="py-2 text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
+                    İYON & UYARILMA
+                </button>
+            </div>
+
+            <!-- Kaydırılabilir İçerik Alanı -->
+            <div class="flex-grow overflow-y-auto p-3.5 space-y-3.5 text-xs">
+                
+                <!-- SEKME 1: KUANTUM & KABUK TELEMETRİSİ -->
+                <div id="scontent-quantum" class="space-y-3.5">
+                    <!-- K - Q Enerji Seviyesi Dağılımı -->
+                    <div class="lab-subpanel p-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Ana Enerji Kabukları (n = 1..7)</span>
+                            <span id="q-shells-str" class="font-mono text-xs font-bold text-sky-300">2, 8, 18, 32, 18, 1</span>
+                        </div>
+                        <div id="q-shells-grid" class="grid grid-cols-7 gap-1 text-center font-mono">
+                            <!-- JS ile K..Q kutuları -->
+                        </div>
+                    </div>
+
+                    <!-- Valans Orbital Şeması (SVG / Canvas) -->
+                    <div class="lab-subpanel p-3">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Aktif Kuantum Orbital Geometrisi</span>
+                            <span id="q-orbital-type" class="font-mono text-[11px] text-amber-300">s-küresel + d-yonca lobu</span>
+                        </div>
+                        <p id="q-orbital-desc" class="text-[11px] text-slate-300 leading-relaxed">
+                            3B sahnede gösterilen olasılık yoğunluğu bulutu (|ψ|²), değerlik elektronlarının çekirdek çevresinde bulunma ihtimalinin en yüksek olduğu hacimsel bölgeleri temsil eder.
+                        </p>
+                    </div>
+
+                    <!-- Temel Kuantum & Nükleer Metrikler -->
+                    <div class="grid grid-cols-2 gap-2 font-mono">
+                        <div class="lab-subpanel p-2.5">
+                            <div class="text-[10px] text-slate-400">ATOM NUMARASI (Z)</div>
+                            <div id="m-z" class="text-sm font-bold text-white mt-0.5">79</div>
+                        </div>
+                        <div class="lab-subpanel p-2.5">
+                            <div class="text-[10px] text-slate-400">NÖTRON SAYISI (N)</div>
+                            <div id="m-n" class="text-sm font-bold text-slate-200 mt-0.5">118</div>
+                        </div>
+                        <div class="lab-subpanel p-2.5">
+                            <div class="text-[10px] text-slate-400">1. İYONLAŞMA ENERJİSİ</div>
+                            <div id="m-ie" class="text-sm font-bold text-sky-300 mt-0.5">890.1 kJ/mol</div>
+                        </div>
+                        <div class="lab-subpanel p-2.5">
+                            <div class="text-[10px] text-slate-400">KOVALENT / ATOM YARIÇAPI</div>
+                            <div id="m-rad" class="text-sm font-bold text-emerald-300 mt-0.5">144 pm</div>
+                        </div>
+                    </div>
+
+                    <!-- Bilimsel Özet -->
+                    <div class="lab-subpanel p-3">
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Bilimsel Karakterizasyon</div>
+                        <p id="m-summary" class="text-[11px] text-slate-300 leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- SEKME 2: FİZİKSEL & KİMYASAL VERİLER -->
+                <div id="scontent-properties" class="hidden space-y-3 font-mono text-[11px]">
+                    <div class="lab-subpanel divide-y divide-slate-800/90">
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Standart Atom Kütlesi</span>
+                            <span id="p-mass" class="text-white font-semibold">196.96657 u</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Erime Noktası (T_m)</span>
+                            <span id="p-melt" class="text-white font-semibold">1337.33 K (1064.18 °C)</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Kaynama Noktası (T_b)</span>
+                            <span id="p-boil" class="text-white font-semibold">3243 K (2969.9 °C)</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Yoğunluk (ρ, STP)</span>
+                            <span id="p-density" class="text-white font-semibold">19.30 g/cm³</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Elektronegatiflik (Pauling)</span>
+                            <span id="p-en" class="text-sky-300 font-semibold">2.54</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">1. İyonlaşma Enerjisi</span>
+                            <span id="p-ie" class="text-sky-300 font-semibold">890.1 kJ/mol</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Empirik Atom Yarıçapı</span>
+                            <span id="p-rad" class="text-emerald-300 font-semibold">144 pm</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Blok / Periyot / Grup</span>
+                            <span id="p-pos" class="text-slate-200 font-semibold">d-bloku / 6 / 11</span>
+                        </div>
+                        <div class="flex justify-between px-3 py-2">
+                            <span class="text-slate-400">Keşif / İzolasyon Yılı</span>
+                            <span id="p-year" class="text-amber-300 font-semibold">Antik Çağ</span>
+                        </div>
+                    </div>
+
+                    <div id="p-phase-note" class="lab-subpanel p-3 font-sans text-[11px] text-slate-300 leading-relaxed">
+                        Aktif termodinamik sıcaklık ayarına göre faz analizi burada gösterilir.
+                    </div>
+                </div>
+
+                <!-- SEKME 3: CANLI İYONİZASYON & FOTON UYARILMA LABORATUVARI -->
+                <div id="scontent-ionization" class="hidden space-y-3.5">
+                    <div class="lab-subpanel p-3.5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-mono text-slate-400 uppercase">Aktif İyonik Durum</div>
+                                <div id="ion-title" class="text-lg font-mono font-bold text-white mt-0.5">Au⁰ (Nötr)</div>
+                            </div>
+                            <span id="ion-badge" class="px-2 py-0.5 font-mono text-[10px] bg-slate-800 text-slate-300 border border-slate-600 rounded-[2px]">
+                                Q = 0 e
+                            </span>
+                        </div>
+
+                        <!-- Yük Kaydırıcı (-4 ile +6 arası) -->
+                        <div class="space-y-1.5 pt-1">
+                            <div class="flex justify-between font-mono text-[11px] text-slate-300">
+                                <span>Anyon (-4)</span>
+                                <span>Net Yük: <strong id="ion-slider-val" class="text-sky-400">0</strong></span>
+                                <span>Katyon (+6)</span>
+                            </div>
+                            <input id="ion-slider" type="range" min="-4" max="6" step="1" value="0" class="w-full">
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-1.5 pt-1 font-mono text-[11px]">
+                            <button onclick="adjustIonCharge(1)" class="py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-700/80 text-rose-200 rounded-[2px] transition">
+                                -1 e⁻ (+1 Yük)
+                            </button>
+                            <button onclick="setIonCharge(0)" class="py-1.5 bg-obsidian-950 hover:bg-slate-800 border border-slate-700 text-slate-200 rounded-[2px] transition">
+                                Nötrle (0)
+                            </button>
+                            <button onclick="adjustIonCharge(-1)" class="py-1.5 bg-sky-950/80 hover:bg-sky-900 border border-sky-700/80 text-sky-200 rounded-[2px] transition">
+                                +1 e⁻ (-1 Yük)
+                            </button>
+                        </div>
+
+                        <div class="border-t border-slate-800 pt-2.5 font-mono text-[11px] flex justify-between text-slate-300">
+                            <span>Proton: <strong id="ion-p" class="text-rose-400">79</strong></span>
+                            <span>Elektron: <strong id="ion-e" class="text-sky-400">79</strong></span>
+                            <span>Dizilim: <strong id="ion-cfg" class="text-slate-200">2-8-18-32-18-1</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- Foton Uyarımı & Spektral Geçiş Paneli -->
+                    <div class="lab-subpanel p-3.5 space-y-2.5">
+                        <div class="text-[10px] font-mono text-amber-300 uppercase font-semibold">
+                            Kuantum Sıçrama & Foton Emisyonu (ΔE = h·c / λ)
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-relaxed">
+                            Gelen bir foton paketi dış kabuktaki bir elektrona çarptığında elektron üst enerji seviyesine uyarılır. Kararsız uyarılmış halden temel hale dönerken elementin karakteristik dalga boyunda (<span id="ion-lambda" class="font-mono text-sky-300">583 nm</span>) foton salınır.
+                        </p>
+                        <button onclick="triggerPhotonExcitation()" class="w-full py-2 bg-amber-950 hover:bg-amber-900 border border-amber-500/70 text-amber-200 font-mono text-xs font-semibold rounded-[2px] transition">
+                            ⚡ Foton Paketi Gönder ve Emisyonu Gözlemle
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. BİLİMSEL VERİTABANI — 118 ELEMENT (IUPAC / NIST REFERANS DEĞERLERİ)
+         * =========================================================================
+         * Format:
+         * [Z, Sembol, Ad, Kategori, Kütle, Kolon, Satır, ErimeK, KaynamaK, Yoğunluk, EN, İyonlaşmaEnerjisi_kJ, Yarıçap_pm, KeşifYılı, SpektrumDalgaBoyları_nm]
+         */
+        const categoryInfo = {
+            "Alkali Metal":   { cls: "cat-alkali",     short: "Alkali",     color: "#dc2626" },
+            "Toprak Alkali":  { cls: "cat-alkaline",   short: "T. Alkali",  color: "#ea580c" },
+            "Geçiş Metali":   { cls: "cat-transition", short: "Geçiş M.",   color: "#ca8a04" },
+            "Metal":          { cls: "cat-basic",      short: "Zayıf Metal",color: "#16a34a" },
+            "Yarı Metal":     { cls: "cat-semimetal",  short: "Yarı Metal", color: "#0d9488" },
+            "Ametal":         { cls: "cat-nonmetal",   short: "Ametal",     color: "#2563eb" },
+            "Halojen":        { cls: "cat-halogen",    short: "Halojen",    color: "#9333ea" },
+            "Soygaz":         { cls: "cat-noble",      short: "Soygaz",     color: "#db2777" },
+            "Lantanit":       { cls: "cat-lanthanide", short: "Lantanit",   color: "#4f46e5" },
+            "Aktinit":        { cls: "cat-actinide",   short: "Aktinit",    color: "#7c3aed" }
+        };
+
+        // Gerçek IUPAC Aufbau Kabuk İstisnaları
+        const iupacShellAnomalies = {
+            24: [2, 8, 13, 1],        // Cr
+            29: [2, 8, 18, 1],        // Cu
+            41: [2, 8, 18, 12, 1],    // Nb
+            42: [2, 8, 18, 13, 1],    // Mo
+            44: [2, 8, 18, 15, 1],    // Ru
+            45: [2, 8, 18, 16, 1],    // Rh
+            46: [2, 8, 18, 18],       // Pd
+            47: [2, 8, 18, 18, 1],    // Ag
+            57: [2, 8, 18, 18, 9, 2], // La
+            58: [2, 8, 18, 19, 9, 2], // Ce
+            64: [2, 8, 18, 25, 9, 2], // Gd
+            78: [2, 8, 18, 32, 17, 1],// Pt
+            79: [2, 8, 18, 32, 18, 1],// Au
+            89: [2, 8, 18, 32, 18, 9, 2],  // Ac
+            90: [2, 8, 18, 32, 18, 10, 2], // Th
+            91: [2, 8, 18, 32, 20, 9, 2],  // Pa
+            92: [2, 8, 18, 32, 21, 9, 2],  // U
+            93: [2, 8, 18, 32, 22, 9, 2],  // Np
+            96: [2, 8, 18, 32, 25, 9, 2],  // Cm
+            103:[2, 8, 18, 32, 32, 8, 3]   // Lr
+        };
+
+        const rawDataset = [
+            [1, "H", "Hidrojen", "Ametal", 1.008, 1, 1, 14.01, 20.28, 0.00008988, 2.20, 1312.0, 53, "1766", [410, 434, 486, 656]],
+            [2, "He", "Helyum", "Soygaz", 4.0026, 18, 1, 0.95, 4.22, 0.0001785, null, 2372.3, 31, "1868", [447, 501, 587, 667, 706]],
+            [3, "Li", "Lityum", "Alkali Metal", 6.94, 1, 2, 453.69, 1615, 0.534, 0.98, 520.2, 167, "1817", [460, 610, 670]],
+            [4, "Be", "Berilyum", "Toprak Alkali", 9.0122, 2, 2, 1560, 2742, 1.85, 1.57, 899.5, 112, "1798", [457, 527]],
+            [5, "B", "Bor", "Yarı Metal", 10.81, 13, 2, 2349, 4200, 2.34, 2.04, 800.6, 87, "1808", [494, 518, 548]],
+            [6, "C", "Karbon", "Ametal", 12.011, 14, 2, 3823, 4098, 2.267, 2.55, 1086.5, 67, "Antik Çağ", [426, 514, 658]],
+            [7, "N", "Azot", "Ametal", 14.007, 15, 2, 63.15, 77.36, 0.001251, 3.04, 1402.3, 56, "1772", [410, 500, 568, 648]],
+            [8, "O", "Oksijen", "Ametal", 15.999, 16, 2, 54.36, 90.20, 0.001429, 3.44, 1313.9, 48, "1774", [436, 533, 615, 645]],
+            [9, "F", "Flor", "Halojen", 18.998, 17, 2, 53.53, 85.03, 0.001696, 3.98, 1681.0, 42, "1886", [623, 685, 703]],
+            [10, "Ne", "Neon", "Soygaz", 20.180, 18, 2, 24.56, 27.07, 0.000900, null, 2080.7, 38, "1898", [540, 585, 614, 640, 692]],
+            [11, "Na", "Sodyum", "Alkali Metal", 22.990, 1, 3, 370.87, 1156, 0.971, 0.93, 495.8, 190, "1807", [589.0, 589.6]],
+            [12, "Mg", "Magnezyum", "Toprak Alkali", 24.305, 2, 3, 923, 1363, 1.738, 1.31, 737.7, 145, "1755", [516, 517, 518]],
+            [13, "Al", "Alüminyum", "Metal", 26.982, 13, 3, 933.47, 2792, 2.698, 1.61, 577.5, 118, "1825", [394, 396, 466]],
+            [14, "Si", "Silisyum", "Yarı Metal", 28.085, 14, 3, 1687, 3538, 2.329, 1.90, 786.5, 111, "1824", [413, 505, 634]],
+            [15, "P", "Fosfor", "Ametal", 30.974, 15, 3, 317.30, 550, 1.82, 2.19, 1011.8, 98, "1669", [460, 525, 604]],
+            [16, "S", "Kükürt", "Ametal", 32.06, 16, 3, 388.36, 717.87, 2.067, 2.58, 999.6, 88, "Antik Çağ", [469, 545, 675]],
+            [17, "Cl", "Klor", "Halojen", 35.45, 17, 3, 171.6, 239.11, 0.003214, 3.16, 1251.2, 79, "1774", [479, 521, 542]],
+            [18, "Ar", "Argon", "Soygaz", 39.948, 18, 3, 83.80, 87.30, 0.001784, null, 1520.6, 71, "1894", [415, 420, 451, 696, 750]],
+            [19, "K", "Potasyum", "Alkali Metal", 39.098, 1, 4, 336.53, 1032, 0.862, 0.82, 418.8, 243, "1807", [404, 693, 766]],
+            [20, "Ca", "Kalsiyum", "Toprak Alkali", 40.078, 2, 4, 1115, 1757, 1.54, 1.00, 589.8, 194, "1808", [422, 558, 616, 643]],
+            [21, "Sc", "Skandiyum", "Geçiş Metali", 44.956, 3, 4, 1814, 3109, 2.989, 1.36, 633.1, 184, "1879", [402, 424, 567]],
+            [22, "Ti", "Titanyum", "Geçiş Metali", 47.867, 4, 4, 1941, 3560, 4.54, 1.54, 658.8, 176, "1791", [399, 453, 498, 521]],
+            [23, "V", "Vanadyum", "Geçiş Metali", 50.942, 5, 4, 2183, 3680, 6.11, 1.63, 650.9, 171, "1801", [411, 437, 488]],
+            [24, "Cr", "Krom", "Geçiş Metali", 51.996, 6, 4, 2180, 2944, 7.15, 1.66, 652.9, 166, "1797", [425, 427, 520]],
+            [25, "Mn", "Mangan", "Geçiş Metali", 54.938, 7, 4, 1519, 2334, 7.44, 1.55, 717.3, 161, "1774", [403, 475, 482]],
+            [26, "Fe", "Demir", "Geçiş Metali", 55.845, 8, 4, 1811, 3134, 7.874, 1.83, 762.5, 156, "Antik Çağ", [404, 438, 495, 527, 613]],
+            [27, "Co", "Kobalt", "Geçiş Metali", 58.933, 9, 4, 1768, 3200, 8.86, 1.88, 760.4, 152, "1735", [412, 484, 535]],
+            [28, "Ni", "Nikel", "Geçiş Metali", 58.693, 10, 4, 1728, 3186, 8.912, 1.91, 737.1, 149, "1751", [440, 471, 508, 547]],
+            [29, "Cu", "Bakır", "Geçiş Metali", 63.546, 11, 4, 1357.77, 2835, 8.96, 1.90, 745.5, 145, "Antik Çağ", [510, 515, 521, 578]],
+            [30, "Zn", "Çinko", "Geçiş Metali", 65.38, 12, 4, 692.88, 1180, 7.134, 1.65, 906.4, 142, "1746", [468, 472, 481, 636]],
+            [31, "Ga", "Galyum", "Metal", 69.723, 13, 4, 302.91, 2477, 5.907, 1.81, 578.8, 136, "1875", [403, 417]],
+            [32, "Ge", "Germanyum", "Yarı Metal", 72.63, 14, 4, 1211.40, 3106, 5.323, 2.01, 762.0, 125, "1886", [422, 468, 589]],
+            [33, "As", "Arsenik", "Yarı Metal", 74.922, 15, 4, 1090, 887, 5.776, 2.18, 947.0, 114, "Antik Çağ", [449, 555, 617]],
+            [34, "Se", "Selenyum", "Ametal", 78.96, 16, 4, 453, 958, 4.809, 2.55, 941.0, 103, "1817", [473, 517, 626]],
+            [35, "Br", "Brom", "Halojen", 79.904, 17, 4, 265.8, 332.0, 3.122, 2.96, 1139.9, 94, "1826", [470, 478, 523, 614]],
+            [36, "Kr", "Kripton", "Soygaz", 83.798, 18, 4, 115.79, 119.93, 0.003733, 3.00, 1350.8, 88, "1898", [431, 557, 587]],
+            [37, "Rb", "Rubidyum", "Alkali Metal", 85.468, 1, 5, 312.46, 961, 1.532, 0.82, 403.0, 265, "1861", [420, 629, 780]],
+            [38, "Sr", "Stronsiyum", "Toprak Alkali", 87.62, 2, 5, 1050, 1655, 2.64, 0.95, 549.5, 219, "1790", [407, 421, 460, 640]],
+            [39, "Y", "İtriyum", "Geçiş Metali", 88.906, 3, 5, 1799, 3609, 4.469, 1.22, 600.0, 212, "1794", [410, 437, 508]],
+            [40, "Zr", "Zirkonyum", "Geçiş Metali", 91.224, 4, 5, 2128, 4682, 6.506, 1.33, 640.1, 206, "1789", [414, 468, 612]],
+            [41, "Nb", "Niyobyum", "Geçiş Metali", 92.906, 5, 5, 2750, 5017, 8.57, 1.60, 652.1, 198, "1801", [405, 410, 534]],
+            [42, "Mo", "Molibden", "Geçiş Metali", 95.95, 6, 5, 2896, 4912, 10.22, 2.16, 684.3, 190, "1778", [390, 550, 553, 603]],
+            [43, "Tc", "Teknesyum", "Geçiş Metali", 98, 7, 5, 2430, 4538, 11.5, 1.90, 702.0, 183, "1937", [403, 429, 485]],
+            [44, "Ru", "Rutenyum", "Geçiş Metali", 101.07, 8, 5, 2607, 4423, 12.37, 2.20, 710.2, 178, "1844", [408, 455, 530]],
+            [45, "Rh", "Rodyum", "Geçiş Metali", 102.91, 9, 5, 2237, 3968, 12.41, 2.28, 719.7, 173, "1803", [421, 437, 559]],
+            [46, "Pd", "Paladyum", "Geçiş Metali", 106.42, 10, 5, 1828.05, 3236, 12.02, 2.20, 804.4, 169, "1803", [421, 516, 554]],
+            [47, "Ag", "Gümüş", "Geçiş Metali", 107.87, 11, 5, 1234.93, 2435, 10.501, 1.93, 731.0, 165, "Antik Çağ", [405, 520, 546]],
+            [48, "Cd", "Kadmiyum", "Geçiş Metali", 112.41, 12, 5, 594.22, 1040, 8.69, 1.69, 867.8, 161, "1817", [467, 480, 508, 643]],
+            [49, "In", "İndiyum", "Metal", 114.82, 13, 5, 429.75, 2345, 7.31, 1.78, 558.3, 156, "1863", [410, 451]],
+            [50, "Sn", "Kalay", "Metal", 118.71, 14, 5, 505.08, 2875, 7.287, 1.96, 708.6, 145, "Antik Çağ", [452, 563, 645]],
+            [51, "Sb", "Antimon", "Yarı Metal", 121.76, 15, 5, 903.78, 1860, 6.685, 2.05, 834.0, 133, "Antik Çağ", [403, 549, 600]],
+            [52, "Te", "Tellür", "Yarı Metal", 127.60, 16, 5, 722.66, 1261, 6.232, 2.10, 869.3, 123, "1782", [486, 544, 643]],
+            [53, "I", "İyot", "Halojen", 126.90, 17, 5, 386.85, 457.4, 4.93, 2.66, 1008.4, 115, "1811", [516, 546, 608]],
+            [54, "Xe", "Ksenon", "Soygaz", 131.29, 18, 5, 161.4, 165.03, 0.005887, 2.60, 1170.4, 108, "1898", [450, 467, 484, 529, 687]],
+            [55, "Cs", "Sezyum", "Alkali Metal", 132.91, 1, 6, 301.59, 944, 1.873, 0.79, 375.7, 298, "1860", [455, 459, 672, 697]],
+            [56, "Ba", "Baryum", "Toprak Alkali", 137.33, 2, 6, 1000, 2170, 3.594, 0.89, 502.9, 253, "1808", [455, 493, 553, 614, 649]],
+            [57, "La", "Lantan", "Lantanit", 138.91, 4, 9, 1193, 3737, 6.145, 1.10, 538.1, 226, "1839", [408, 433, 545, 624]],
+            [58, "Ce", "Seryum", "Lantanit", 140.12, 5, 9, 1068, 3716, 6.77, 1.12, 534.4, 210, "1803", [418, 456, 527]],
+            [59, "Pr", "Praseodim", "Lantanit", 140.91, 6, 9, 1208, 3793, 6.773, 1.13, 527.0, 247, "1885", [417, 422, 495]],
+            [60, "Nd", "Neodimyum", "Lantanit", 144.24, 7, 9, 1297, 3347, 7.007, 1.14, 533.1, 206, "1885", [401, 430, 524]],
+            [61, "Pm", "Prometyum", "Lantanit", 145, 8, 9, 1315, 3273, 7.26, 1.13, 540.0, 205, "1945", [453, 491, 652]],
+            [62, "Sm", "Samaryum", "Lantanit", 150.36, 9, 9, 1345, 2067, 7.52, 1.17, 544.5, 238, "1879", [429, 442, 476]],
+            [63, "Eu", "Evropiyum", "Lantanit", 151.96, 10, 9, 1099, 1802, 5.243, 1.20, 547.1, 231, "1901", [412, 420, 459, 664]],
+            [64, "Gd", "Gadolinyum", "Lantanit", 157.25, 11, 9, 1585, 3546, 7.895, 1.20, 593.4, 233, "1880", [405, 422, 501]],
+            [65, "Tb", "Terbiyum", "Lantanit", 158.93, 12, 9, 1629, 3503, 8.229, 1.10, 565.8, 225, "1843", [432, 475, 542]],
+            [66, "Dy", "Disprosyum", "Lantanit", 162.50, 13, 9, 1680, 2840, 8.55, 1.22, 573.0, 228, "1886", [404, 421, 496]],
+            [67, "Ho", "Holmiyum", "Lantanit", 164.93, 14, 9, 1734, 2993, 8.795, 1.23, 581.0, 226, "1878", [405, 410, 598]],
+            [68, "Er", "Erbiyum", "Lantanit", 167.26, 15, 9, 1802, 3141, 9.066, 1.24, 589.3, 226, "1843", [400, 415, 582]],
+            [69, "Tm", "Tulyum", "Lantanit", 168.93, 16, 9, 1818, 2223, 9.321, 1.25, 596.7, 222, "1879", [409, 418, 563]],
+            [70, "Yb", "İterbiyum", "Lantanit", 173.05, 17, 9, 1097, 1469, 6.965, 1.10, 603.4, 222, "1878", [398, 555, 679]],
+            [71, "Lu", "Lutesyum", "Lantanit", 174.97, 18, 9, 1925, 3675, 9.84, 1.27, 523.5, 217, "1907", [451, 547, 622]],
+            [72, "Hf", "Hafniyum", "Geçiş Metali", 178.49, 4, 6, 2506, 4876, 13.31, 1.30, 658.5, 208, "1923", [409, 462, 531]],
+            [73, "Ta", "Tantal", "Geçiş Metali", 180.95, 5, 6, 3290, 5731, 16.654, 1.50, 761.0, 200, "1802", [451, 481, 540]],
+            [74, "W", "Volfram", "Geçiş Metali", 183.84, 6, 6, 3695, 5828, 19.25, 2.36, 770.0, 193, "1783", [400, 429, 484, 505]],
+            [75, "Re", "Renyum", "Geçiş Metali", 186.21, 7, 6, 3459, 5869, 21.02, 1.90, 760.0, 188, "1925", [451, 488, 527]],
+            [76, "Os", "Osmiyum", "Geçiş Metali", 190.23, 8, 6, 3306, 5285, 22.59, 2.20, 840.0, 185, "1803", [426, 442, 479]],
+            [77, "Ir", "İridyum", "Geçiş Metali", 192.22, 9, 6, 2719, 4701, 22.56, 2.20, 880.0, 180, "1803", [406, 439, 544]],
+            [78, "Pt", "Platin", "Geçiş Metali", 195.08, 10, 6, 2041.4, 4098, 21.46, 2.28, 870.0, 177, "1735", [444, 505, 530]],
+            [79, "Au", "Altın", "Geçiş Metali", 196.97, 11, 6, 1337.33, 3129, 19.282, 2.54, 890.1, 144, "Antik Çağ", [479, 523, 583, 627]],
+            [80, "Hg", "Cıva", "Geçiş Metali", 200.59, 12, 6, 234.43, 629.88, 13.534, 2.00, 1007.1, 171, "Antik Çağ", [404, 435, 546, 577, 579]],
+            [81, "Tl", "Talyum", "Metal", 204.38, 13, 6, 577, 1746, 11.85, 1.62, 589.4, 156, "1861", [535]],
+            [82, "Pb", "Kurşun", "Metal", 207.2, 14, 6, 600.61, 2022, 11.342, 2.33, 715.6, 154, "Antik Çağ", [405, 500, 560, 666]],
+            [83, "Bi", "Bizmut", "Metal", 208.98, 15, 6, 544.7, 1837, 9.807, 2.02, 703.0, 143, "1753", [412, 472, 555]],
+            [84, "Po", "Polonyum", "Yarı Metal", 209, 16, 6, 527, 1235, 9.32, 2.00, 812.1, 135, "1898", [417, 567]],
+            [85, "At", "Astatin", "Halojen", 210, 17, 6, 575, 610, 7.0, 2.20, 899.0, 127, "1940", [450, 580]],
+            [86, "Rn", "Radon", "Soygaz", 222, 18, 6, 202, 211.3, 0.00973, 2.20, 1037.0, 120, "1900", [434, 508, 675, 705]],
+            [87, "Fr", "Fransiyum", "Alkali Metal", 223, 1, 7, 300, 950, 1.87, 0.70, 380.0, 348, "1939", [422, 718]],
+            [88, "Ra", "Radyum", "Toprak Alkali", 226, 2, 7, 973, 2010, 5.5, 0.90, 509.3, 283, "1898", [434, 468, 482, 581]],
+            [89, "Ac", "Aktinyum", "Aktinit", 227, 4, 10, 1323, 3471, 10.07, 1.10, 499.0, 260, "1899", [408, 417, 481]],
+            [90, "Th", "Toryum", "Aktinit", 232.04, 5, 10, 2115, 5061, 11.72, 1.30, 587.0, 237, "1829", [401, 438, 491]],
+            [91, "Pa", "Protaktinyum", "Aktinit", 231.04, 6, 10, 1841, 4300, 15.37, 1.50, 568.0, 243, "1913", [421, 502, 635]],
+            [92, "U", "Uranyum", "Aktinit", 238.03, 7, 10, 1405.3, 4404, 18.95, 1.38, 597.6, 240, "1789", [409, 424, 502, 591]],
+            [93, "Np", "Neptünyum", "Aktinit", 237, 8, 10, 917, 4273, 20.45, 1.36, 604.5, 221, "1940", [415, 504, 610]],
+            [94, "Pu", "Plütonyum", "Aktinit", 244, 9, 10, 912.5, 3501, 19.84, 1.28, 584.7, 243, "1940", [420, 453, 586]],
+            [95, "Am", "Amerikyum", "Aktinit", 243, 10, 10, 1449, 2880, 13.69, 1.13, 578.0, 244, "1944", [408, 466, 605]],
+            [96, "Cm", "Küriyum", "Aktinit", 247, 11, 10, 1613, 3383, 13.51, 1.28, 581.0, 245, "1944", [420, 520, 615]],
+            [97, "Bk", "Berkelyum", "Aktinit", 247, 12, 10, 1259, 2900, 14.79, 1.30, 601.0, 244, "1949", [430, 535]],
+            [98, "Cf", "Kaliforniyum", "Aktinit", 251, 13, 10, 1173, 1743, 15.1, 1.30, 608.0, 245, "1950", [440, 550]],
+            [99, "Es", "Aynştaynyum", "Aktinit", 252, 14, 10, 1133, 1269, 8.84, 1.30, 619.0, 245, "1952", [455, 560]],
+            [100, "Fm", "Fermiyum", "Aktinit", 257, 15, 10, 1800, null, null, 1.30, 627.0, 245, "1952", [460, 575]],
+            [101, "Md", "Mendelevyum", "Aktinit", 258, 16, 10, 1100, null, null, 1.30, 635.0, 246, "1955", [470, 590]],
+            [102, "No", "Nobelyum", "Aktinit", 259, 17, 10, 1100, null, null, 1.30, 642.0, 246, "1958", [480, 600]],
+            [103, "Lr", "Lavrensiyum", "Aktinit", 262, 18, 10, 1900, null, null, 1.30, 470.0, 246, "1961", [490, 610]],
+            [104, "Rf", "Rutherfordiyum", "Geçiş Metali", 267, 4, 7, 2400, 5800, 23.2, null, 580.0, 230, "1969", [440, 530]],
+            [105, "Db", "Dubniyum", "Geçiş Metali", 268, 5, 7, null, null, 29.3, null, 665.0, 225, "1970", [450, 540]],
+            [106, "Sg", "Seaborgiyum", "Geçiş Metali", 271, 6, 7, null, null, 35.0, null, 757.0, 220, "1974", [460, 550]],
+            [107, "Bh", "Bohriyum", "Geçiş Metali", 272, 7, 7, null, null, 37.1, null, 740.0, 215, "1981", [470, 560]],
+            [108, "Hs", "Hassiyum", "Geçiş Metali", 270, 8, 7, null, null, 40.7, null, 730.0, 210, "1984", [480, 570]],
+            [109, "Mt", "Meitneryum", "Geçiş Metali", 276, 9, 7, null, null, 37.4, null, 800.0, 205, "1982", [490, 580]],
+            [110, "Ds", "Darmstadtiyum", "Geçiş Metali", 281, 10, 7, null, null, 34.8, null, 960.0, 200, "1994", [500, 590]],
+            [111, "Rg", "Röntgenyum", "Geçiş Metali", 280, 11, 7, null, null, 28.7, null, 1020.0, 195, "1994", [510, 600]],
+            [112, "Cn", "Kopernikyum", "Geçiş Metali", 285, 12, 7, null, 357, 23.7, null, 1155.0, 190, "1996", [520, 610]],
+            [113, "Nh", "Nihonyum", "Metal", 284, 13, 7, 700, 1400, 16.0, null, 704.9, 185, "2004", [430, 540]],
+            [114, "Fl", "Flerovyum", "Metal", 289, 14, 7, 200, 380, 14.0, null, 823.9, 180, "1999", [445, 565]],
+            [115, "Mc", "Moskovyum", "Metal", 288, 15, 7, 700, 1400, 13.5, null, 538.4, 187, "2003", [460, 585]],
+            [116, "Lv", "Livermoryum", "Metal", 293, 16, 7, 700, 1100, 12.9, null, 723.6, 183, "2000", [475, 605]],
+            [117, "Ts", "Tenesin", "Halojen", 294, 17, 7, 700, 883, 7.2, null, 742.9, 178, "2010", [495, 625]],
+            [118, "Og", "Oganesson", "Soygaz", 294, 18, 7, 325, 450, 5.0, null, 860.0, 172, "2002", [515, 645]]
+        ];
+
+        // Gerçekçi Kabuk Hesaplayıcı (Aufbau + IUPAC İstisnaları)
+        function computeShells(electronCount, zForAnomaly = null) {
+            if (electronCount <= 0) return [];
+            if (zForAnomaly && electronCount === zForAnomaly && iupacShellAnomalies[zForAnomaly]) {
+                return [...iupacShellAnomalies[zForAnomaly]];
+            }
+            const subshells = [
+                { n: 1, cap: 2 }, { n: 2, cap: 2 }, { n: 2, cap: 6 },
+                { n: 3, cap: 2 }, { n: 3, cap: 6 }, { n: 4, cap: 2 },
+                { n: 3, cap: 10 }, { n: 4, cap: 6 }, { n: 5, cap: 2 },
+                { n: 4, cap: 10 }, { n: 5, cap: 6 }, { n: 6, cap: 2 },
+                { n: 4, cap: 14 }, { n: 5, cap: 10 }, { n: 6, cap: 6 },
+                { n: 7, cap: 2 }, { n: 5, cap: 14 }, { n: 6, cap: 10 }, { n: 7, cap: 6 }
+            ];
+            const shells = [];
+            let rem = electronCount;
+            for (const s of subshells) {
+                if (rem <= 0) break;
+                const used = Math.min(rem, s.cap);
+                shells[s.n - 1] = (shells[s.n - 1] || 0) + used;
+                rem -= used;
+            }
+            return shells;
+        }
+
+        // Elektron Konfigürasyon Metni (Örn: [Xe] 4f¹⁴ 5d¹⁰ 6s¹)
+        function formatElectronConfig(electronCount, zForCore = null) {
+            if (electronCount <= 0) return "Çıplak Çekirdek (0 e⁻)";
+            const subshells = [
+                ["1s", 2], ["2s", 2], ["2p", 6], ["3s", 2], ["3p", 6], ["4s", 2],
+                ["3d", 10], ["4p", 6], ["5s", 2], ["4d", 10], ["5p", 6], ["6s", 2],
+                ["4f", 14], ["5d", 10], ["6p", 6], ["7s", 2], ["5f", 14], ["6d", 10], ["7p", 6]
+            ];
+            const supMap = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+            const toSup = n => String(n).split('').map(c => supMap[c]).join('');
+
+            // Nötr atomda bilinen anomaliler için doğrudan IUPAC dizilimi
+            const anomalyStrings = {
+                24: "[Ar] 3d⁵ 4s¹",
+                29: "[Ar] 3d¹⁰ 4s¹",
+                41: "[Kr] 4d⁴ 5s¹",
+                42: "[Kr] 4d⁵ 5s¹",
+                44: "[Kr] 4d⁷ 5s¹",
+                45: "[Kr] 4d⁸ 5s¹",
+                46: "[Kr] 4d¹⁰",
+                47: "[Kr] 4d¹⁰ 5s¹",
+                57: "[Xe] 5d¹ 6s²",
+                58: "[Xe] 4f¹ 5d¹ 6s²",
+                64: "[Xe] 4f⁷ 5d¹ 6s²",
+                78: "[Xe] 4f¹⁴ 5d⁹ 6s¹",
+                79: "[Xe] 4f¹⁴ 5d¹⁰ 6s¹",
+                89: "[Rn] 6d¹ 7s²",
+                90: "[Rn] 6d² 7s²",
+                91: "[Rn] 5f² 6d¹ 7s²",
+                92: "[Rn] 5f³ 6d¹ 7s²",
+                93: "[Rn] 5f⁴ 6d¹ 7s²",
+                96: "[Rn] 5f⁷ 6d¹ 7s²",
+                103:"[Rn] 5f¹⁴ 7s² 7p¹"
+            };
+            if (zForCore && electronCount === zForCore && anomalyStrings[zForCore]) {
+                return anomalyStrings[zForCore];
+            }
+
+            let rem = electronCount;
+            const list = [];
+            for (const [orb, cap] of subshells) {
+                if (rem <= 0) break;
+                const used = Math.min(rem, cap);
+                list.push(`${orb}${toSup(used)}`);
+                rem -= used;
+            }
+            if (electronCount > 86) return `[Rn] ${list.slice(15).join(" ")}`;
+            if (electronCount > 54) return `[Xe] ${list.slice(11).join(" ")}`;
+            if (electronCount > 36) return `[Kr] ${list.slice(8).join(" ")}`;
+            if (electronCount > 18) return `[Ar] ${list.slice(5).join(" ")}`;
+            if (electronCount > 10) return `[Ne] ${list.slice(3).join(" ")}`;
+            if (electronCount > 2)  return `[He] ${list.slice(1).join(" ")}`;
+            return list.join(" ");
+        }
+
+        // Dalga boyunu (nm) görünür RGB rengine dönüştür
+        function wavelengthToRGB(nm) {
+            let r = 0, g = 0, b = 0;
+            if (nm >= 380 && nm < 440) { r = -(nm - 440) / (440 - 380); g = 0; b = 1; }
+            else if (nm >= 440 && nm < 490) { r = 0; g = (nm - 440) / (490 - 440); b = 1; }
+            else if (nm >= 490 && nm < 510) { r = 0; g = 1; b = -(nm - 510) / (510 - 490); }
+            else if (nm >= 510 && nm < 580) { r = (nm - 510) / (580 - 510); g = 1; b = 0; }
+            else if (nm >= 580 && nm < 645) { r = 1; g = -(nm - 645) / (645 - 580); b = 0; }
+            else if (nm >= 645 && nm <= 780) { r = 1; g = 0; b = 0; }
+            const toHex = c => Math.round(c * 255).toString(16).padStart(2, '0');
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        // Zengin Element Nesneleri
+        const elements = rawDataset.map(row => {
+            const [z, symbol, name, category, mass, col, gridRow, meltK, boilK, density, en, ie, radius, year, spectrum] = row;
+            const period = gridRow <= 7 ? gridRow : (gridRow === 9 ? 6 : 7);
+            const group = gridRow >= 9 ? "f-bloku" : col;
+            const block = gridRow >= 9 ? "f" : (col <= 2 ? "s" : (col >= 13 ? "p" : "d"));
+            const shells = computeShells(z, z);
+            const config = formatElectronConfig(z, z);
+            const isRadioactive = z >= 84 || z === 43 || z === 61;
+
+            return {
+                z, symbol, name, category, mass, col, gridRow,
+                meltK, boilK, density, en, ie, radius, year, spectrum,
+                period, group, block, shells, config, isRadioactive
+            };
+        });
+
+        /**
+         * =========================================================================
+         * 2. UYGULAMA DURUMU (STATE)
+         * =========================================================================
+         */
+        let matrixMode = 'category'; // 'category' | 'phase' | 'electronegativity' | 'radius'
+        let activeCategory = 'ALL';
+        let searchQuery = '';
+        let currentTempK = 298;
+        let compareList = []; // En fazla 2 element Z numarası
+
+        // 3B Simülatör Durumu
+        let activeElement = null;
+        let ionCharge = 0;
+        let simVisualMode = 'quantum'; // 'quantum' | 'shell' | 'decay'
+        let simSpeed = 1.0;
+        let simPaused = false;
+        let showAxes = true;
+        let nucleusXRay = false;
+
+        /**
+         * =========================================================================
+         * 3. PERİYODİK TABLO MATRİSİ & VERİ HARİTALARI
+         * =========================================================================
+         */
+        function initCategoryButtons() {
+            const bar = document.getElementById('category-bar');
+            Object.entries(categoryInfo).forEach(([cat, info]) => {
+                const count = elements.filter(e => e.category === cat).length;
+                const btn = document.createElement('button');
+                btn.dataset.cat = cat;
+                btn.className = "cat-btn px-2 py-0.5 rounded-[2px] font-mono bg-obsidian-950 text-slate-300 border border-slate-800 hover:border-slate-500 whitespace-nowrap flex items-center gap-1.5 transition";
+                btn.innerHTML = `<span class="w-2 h-2 inline-block" style="background:${info.color}"></span><span>${info.short} [${count}]</span>`;
+                btn.onclick = () => setCategoryFilter(cat);
+                bar.appendChild(btn);
+            });
+        }
+
+        function setCategoryFilter(cat) {
+            activeCategory = (activeCategory === cat && cat !== 'ALL') ? 'ALL' : cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.dataset.cat === activeCategory) {
+                    btn.classList.add('bg-slate-800', 'text-white', 'border-sky-400');
+                } else {
+                    btn.classList.remove('bg-slate-800', 'text-white', 'border-sky-400');
+                }
+            });
+            renderMatrix();
+        }
+
+        function setMatrixMode(mode) {
+            matrixMode = mode;
+            ['category', 'phase', 'electronegativity', 'radius'].forEach(m => {
+                const btn = document.getElementById(`mode-${m}`);
+                if (m === mode) {
+                    btn.className = "px-2.5 py-1 rounded-[2px] bg-slate-800 text-sky-300 border border-slate-600/80 whitespace-nowrap transition";
+                } else {
+                    btn.className = "px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 whitespace-nowrap transition";
+                }
+            });
+            updateLegend();
+            renderMatrix();
+        }
+
+        function updateLegend() {
+            const leg = document.getElementById('matrix-legend');
+            if (matrixMode === 'phase') {
+                leg.innerHTML = `
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-900 border border-slate-400 inline-block"></span> KATI (T &lt; T_m)</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-900 border border-sky-400 inline-block"></span> SIVI (T_m ≤ T &lt; T_b)</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-red-950 border border-red-400 inline-block"></span> GAZ (T ≥ T_b)</span>
+                `;
+            } else if (matrixMode === 'electronegativity') {
+                leg.innerHTML = `
+                    <span>PAULING ÖLÇEĞİ:</span>
+                    <span class="px-1.5 bg-sky-950 text-sky-200 border border-sky-800">0.70 (Düşük)</span>
+                    <span>→</span>
+                    <span class="px-1.5 bg-amber-900 text-amber-100 border border-amber-600">3.98 (Flor - Maks)</span>
+                `;
+            } else if (matrixMode === 'radius') {
+                leg.innerHTML = `
+                    <span>EMPİRİK ATOM YARIÇAPI:</span>
+                    <span class="text-emerald-300">31 pm (He)</span>
+                    <span>→</span>
+                    <span class="text-emerald-300">348 pm (Fr)</span>
+                `;
+            } else {
+                leg.innerHTML = `
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-800 border border-slate-400 inline-block"></span> KATI</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-900 border border-sky-400 inline-block"></span> SIVI</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-red-950 border border-red-400 inline-block"></span> GAZ</span>
+                `;
+            }
+        }
+
+        function getThermodynamicPhase(el, tempK) {
+            if (el.meltK === null && el.boilK === null) return { code: 'unknown', label: 'VERİ YOK' };
+            if (el.meltK !== null && tempK < el.meltK) return { code: 'solid', label: 'KATI' };
+            if (el.boilK !== null && tempK >= el.boilK) return { code: 'gas', label: 'GAZ' };
+            if (el.meltK !== null && tempK >= el.meltK) return { code: 'liquid', label: 'SIVI' };
+            return { code: 'unknown', label: 'VERİ YOK' };
+        }
+
+        function renderMatrix() {
+            const container = document.getElementById('periodic-table');
+            container.innerHTML = '';
+
+            // Lantanit / Aktinit Bağlantı Hücreleri (Grup 3, Satır 6 & 7)
+            [
+                { col: 3, row: 6, range: "57–71", title: "Lantanitler", cat: "Lantanit" },
+                { col: 3, row: 7, range: "89–103", title: "Aktinitler", cat: "Aktinit" }
+            ].forEach(slot => {
+                const div = document.createElement('div');
+                div.style.gridColumn = slot.col;
+                div.style.gridRow = slot.row;
+                div.className = "border border-dashed border-slate-700 bg-obsidian-900/50 rounded-[2px] flex flex-col items-center justify-center p-1 text-center cursor-pointer hover:border-sky-400 transition";
+                div.innerHTML = `<span class="text-[10px] font-mono font-bold text-slate-300">${slot.range}</span><span class="text-[8px] font-mono text-slate-500">${slot.title}</span>`;
+                div.onclick = () => setCategoryFilter(slot.cat);
+                container.appendChild(div);
+            });
+
+            // 8. Satır Teknik Ayırıcı Boşluk
+            const sep = document.createElement('div');
+            sep.style.gridColumn = "1 / span 18";
+            sep.style.gridRow = 8;
+            sep.className = "h-3";
+            container.appendChild(sep);
+
+            const q = searchQuery.trim().toLowerCase();
+
+            elements.forEach(el => {
+                const cell = document.createElement('div');
+                cell.style.gridColumn = el.col;
+                cell.style.gridRow = el.gridRow;
+
+                const phase = getThermodynamicPhase(el, currentTempK);
+                const catMatch = activeCategory === 'ALL' || el.category === activeCategory;
+                const searchMatch = !q || el.name.toLowerCase().includes(q) || el.symbol.toLowerCase().includes(q) || String(el.z) === q;
+                const isVisible = catMatch && searchMatch;
+                const isCompared = compareList.includes(el.z);
+
+                let styleClass = categoryInfo[el.category].cls;
+                let inlineBg = "";
+                let bottomReadout = `<span class="text-[9px] text-slate-300 truncate w-full text-center font-medium">${el.name}</span>`;
+
+                if (matrixMode === 'phase') {
+                    styleClass = `phase-${phase.code}`;
+                    bottomReadout = `<span class="text-[8px] font-mono font-semibold text-slate-200 text-center w-full">${phase.label}</span>`;
+                } else if (matrixMode === 'electronegativity') {
+                    styleClass = "";
+                    if (el.en !== null) {
+                        const norm = Math.min(1, Math.max(0, (el.en - 0.7) / (3.98 - 0.7)));
+                        const hue = Math.round(210 - norm * 175); // 210 (mavi) -> 35 (kehribar/kırmızı)
+                        inlineBg = `background: hsla(${hue}, 70%, 24%, 0.85); border-color: hsla(${hue}, 80%, 50%, 0.65);`;
+                        bottomReadout = `<span class="text-[9px] font-mono font-bold text-white text-center w-full">${el.en.toFixed(2)}</span>`;
+                    } else {
+                        inlineBg = `background: rgba(15, 21, 32, 0.5); border-style: dashed;`;
+                        bottomReadout = `<span class="text-[8px] font-mono text-slate-500 text-center w-full">N/A</span>`;
+                    }
+                } else if (matrixMode === 'radius') {
+                    styleClass = "";
+                    const norm = Math.min(1, Math.max(0, (el.radius - 31) / (348 - 31)));
+                    const barPct = Math.round(15 + norm * 85);
+                    inlineBg = `background: linear-gradient(to top, rgba(16, 185, 129, 0.28) ${barPct}%, rgba(11, 15, 23, 0.94) ${barPct}%); border-color: rgba(16, 185, 129, 0.45);`;
+                    bottomReadout = `<span class="text-[9px] font-mono text-emerald-300 text-center w-full">${el.radius} pm</span>`;
+                }
+
+                cell.className = `el-cell ${styleClass} ${isVisible ? '' : 'el-dimmed'} ${isCompared ? 'el-selected-compare' : ''}`;
+                if (inlineBg) cell.style.cssText += inlineBg;
+
+                cell.onclick = () => openSimulator(el);
+
+                cell.innerHTML = `
+                    <div class="flex items-center justify-between w-full leading-none">
+                        <span class="text-[9px] font-mono text-slate-400">${el.z}</span>
+                        <button onclick="event.stopPropagation(); toggleCompareElement(${el.z})" title="Karşılaştırma listesine ekle/çıkar"
+                            class="w-3.5 h-3.5 flex items-center justify-center text-[9px] font-mono rounded-[1px] ${isCompared ? 'bg-sky-500 text-obsidian-950 font-bold' : 'text-slate-500 hover:text-white hover:bg-slate-800'}">
+                            ${isCompared ? '✓' : '+'}
+                        </button>
+                    </div>
+                    <div class="text-base font-bold text-white tracking-tight text-center leading-none my-auto">
+                        ${el.symbol}
+                    </div>
+                    ${bottomReadout}
+                `;
+
+                container.appendChild(cell);
+            });
+        }
+
+        // Arama & Sıcaklık Dinleyicileri
+        document.getElementById('search-input').addEventListener('input', e => {
+            searchQuery = e.target.value;
+            document.getElementById('clear-search').classList.toggle('hidden', !searchQuery);
+            renderMatrix();
+        });
+
+        function clearSearch() {
+            searchQuery = '';
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search').classList.add('hidden');
+            renderMatrix();
+        }
+
+        document.getElementById('temp-slider').addEventListener('input', e => {
+            currentTempK = Number(e.target.value);
+            document.getElementById('temp-k').innerText = `${currentTempK} K`;
+            document.getElementById('temp-c').innerText = `${(currentTempK - 273.15).toFixed(1)} °C`;
+            renderMatrix();
+            if (activeElement) updateSidePanelPhase();
+        });
+
+        function resetTemperature() {
+            currentTempK = 298;
+            document.getElementById('temp-slider').value = 298;
+            document.getElementById('temp-k').innerText = `298 K`;
+            document.getElementById('temp-c').innerText = `24.9 °C`;
+            renderMatrix();
+            if (activeElement) updateSidePanelPhase();
+        }
+
+        /**
+         * =========================================================================
+         * 4. YAN YANA ELEMENT KARŞILAŞTIRMA MODÜLÜ
+         * =========================================================================
+         */
+        function toggleCompareElement(z) {
+            const idx = compareList.indexOf(z);
+            if (idx > -1) {
+                compareList.splice(idx, 1);
+            } else {
+                if (compareList.length >= 2) compareList.shift();
+                compareList.push(z);
+            }
+            document.querySelectorAll('.compare-count').forEach(el => el.innerText = compareList.length);
+            renderMatrix();
+            renderCompareDrawer();
+            if (compareList.length === 2) {
+                document.getElementById('compare-drawer').classList.remove('hidden');
+            }
+        }
+
+        function toggleCompareDrawer() {
+            const drawer = document.getElementById('compare-drawer');
+            drawer.classList.toggle('hidden');
+            renderCompareDrawer();
+        }
+
+        function clearComparison() {
+            compareList = [];
+            document.querySelectorAll('.compare-count').forEach(el => el.innerText = '0');
+            renderMatrix();
+            renderCompareDrawer();
+        }
+
+        function renderCompareDrawer() {
+            const box = document.getElementById('compare-content');
+            if (compareList.length === 0) {
+                box.innerHTML = `<div class="col-span-2 p-4 text-center font-mono text-xs text-slate-500 border border-dashed border-slate-800">Karşılaştırmak için periyodik tablodaki element hücrelerinin sağ üst köşesindeki [+] butonuna tıklayın.</div>`;
+                return;
+            }
+            box.innerHTML = compareList.map(z => {
+                const el = elements.find(item => item.z === z);
+                return `
+                    <div class="lab-subpanel p-3 font-mono text-[11px] space-y-1.5">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-1.5 py-0.5 bg-sky-950 text-sky-300 border border-sky-800 font-bold">Z=${el.z}</span>
+                                <span class="text-sm font-sans font-bold text-white">${el.name} (${el.symbol})</span>
+                            </div>
+                            <button onclick="openSimulator(elements[${el.z - 1}])" class="px-2 py-0.5 bg-slate-800 hover:bg-sky-900 text-sky-300 border border-slate-600 text-[10px]">
+                                3B İncele →
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-300">
+                            <div>Kategori: <span class="text-white">${el.category}</span></div>
+                            <div>Atom Kütlesi: <span class="text-white">${el.mass} u</span></div>
+                            <div>Dizilim: <span class="text-sky-300">${el.config}</span></div>
+                            <div>Katmanlar: <span class="text-sky-300">${el.shells.join('-')}</span></div>
+                            <div>Erime / Kaynama: <span class="text-white">${el.meltK ?? '—'} K / ${el.boilK ?? '—'} K</span></div>
+                            <div>Yoğunluk: <span class="text-white">${el.density ?? '—'} g/cm³</span></div>
+                            <div>Elektronegatiflik: <span class="text-amber-300">${el.en ?? '—'}</span></div>
+                            <div>1. İyonlaşma E.: <span class="text-emerald-300">${el.ie} kJ/mol</span></div>
+                            <div>Atom Yarıçapı: <span class="text-emerald-300">${el.radius} pm</span></div>
+                            <div>Keşif Yılı: <span class="text-slate-200">${el.year}</span></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * =========================================================================
+         * 5. THREE.JS 3B KUANTUM & ATOM FİZİĞİ SİMÜLATÖR MOTORU
+         * =========================================================================
+         */
+        let scene, camera, renderer, controls;
+        let atomRoot, nucleusGroup, quantumGroup, shellGroup, decayGroup, excitationGroup, axesHelper;
+        let shellOrbitMeshes = [];
+        let shellPivots = [];
+        let decayParticles = [];
+        let photonPackets = [];
+        let is3DReady = false;
+
+        function createSoftRadialTexture(rgbaInner) {
+            const c = document.createElement('canvas');
+            c.width = 64; c.height = 64;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.3, rgbaInner);
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(c);
+        }
+
+        const spriteTex = { cyan: null, crimson: null, amber: null };
+
+        function init3DEngine() {
+            if (is3DReady) return;
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x06080c, 0.004);
+
+            camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(14, 9, 17);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Stüdyo & Laboratuvar Işıklandırması
+            scene.add(new THREE.AmbientLight(0x334155, 1.9));
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
+            keyLight.position.set(15, 22, 16);
+            scene.add(keyLight);
+
+            const rimLight = new THREE.PointLight(0x38bdf8, 1.3, 120);
+            rimLight.position.set(-16, -10, -14);
+            scene.add(rimLight);
+
+            const coreLight = new THREE.PointLight(0xf43f5e, 1.2, 25);
+            scene.add(coreLight);
+
+            // Analitik Ölçek Izgarası & X/Y/Z Koordinat Eksenleri
+            const gridHelper = new THREE.GridHelper(36, 36, 0x1e293b, 0x0f172a);
+            gridHelper.position.y = -8.5;
+            scene.add(gridHelper);
+
+            axesHelper = new THREE.AxesHelper(11);
+            axesHelper.material.transparent = true;
+            axesHelper.material.opacity = 0.35;
+            scene.add(axesHelper);
+
+            spriteTex.cyan = createSoftRadialTexture('rgba(56, 189, 248, 0.85)');
+            spriteTex.crimson = createSoftRadialTexture('rgba(225, 29, 72, 0.75)');
+            spriteTex.amber = createSoftRadialTexture('rgba(251, 191, 36, 0.95)');
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 0.45;
+            controls.maxDistance = 110;
+
+            window.addEventListener('resize', onCanvasResize);
+            is3DReady = true;
+            renderLoop();
+        }
+
+        function onCanvasResize() {
+            if (!is3DReady) return;
+            const c = document.getElementById('canvas-container');
+            if (!c.clientWidth || !c.clientHeight) return;
+            camera.aspect = c.clientWidth / c.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(c.clientWidth, c.clientHeight);
+        }
+
+        // 3B Atom Modelini İnşa Et (Çekirdek + Kuantum Orbitaller + Yarı-Klasik Kabuklar + Radyoaktif Bozunma)
+        function constructAtomScene(el, charge = 0) {
+            if (!is3DReady) init3DEngine();
+
+            if (atomRoot) scene.remove(atomRoot);
+            atomRoot = new THREE.Group();
+            nucleusGroup = new THREE.Group();
+            quantumGroup = new THREE.Group();
+            shellGroup = new THREE.Group();
+            decayGroup = new THREE.Group();
+            excitationGroup = new THREE.Group();
+
+            shellOrbitMeshes = [];
+            shellPivots = [];
+            decayParticles = [];
+            photonPackets = [];
+
+            const protons = el.z;
+            const neutrons = Math.max(0, Math.round(el.mass) - protons);
+            const electrons = Math.max(0, protons - charge);
+
+            // Telemetri Güncelleme
+            document.getElementById('tele-p').innerText = protons;
+            document.getElementById('tele-n').innerText = neutrons;
+            document.getElementById('tele-e').innerText = electrons;
+            document.getElementById('tele-q').innerText = charge > 0 ? `+${charge}` : charge;
+
+            // --- 1. ÇEKİRDEK (GÜÇLÜ NÜKLEER KUVVET KÜMESİ) ---
+            const totalNucleons = protons + neutrons;
+            const scaleFactor = totalNucleons > 150 ? 150 / totalNucleons : 1;
+            const pCount = Math.max(1, Math.round(protons * scaleFactor));
+            const nCount = Math.round(neutrons * scaleFactor);
+
+            const nucleons = [];
+            for (let i = 0; i < pCount; i++) nucleons.push('p');
+            for (let i = 0; i < nCount; i++) nucleons.push('n');
+            for (let i = nucleons.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [nucleons[i], nucleons[j]] = [nucleons[j], nucleons[i]];
+            }
+
+            const pMat = new THREE.MeshStandardMaterial({
+                color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.45,
+                roughness: 0.25, metalness: 0.15, transparent: nucleusXRay, opacity: nucleusXRay ? 0.35 : 1.0
+            });
+            const nMat = new THREE.MeshStandardMaterial({
+                color: 0x64748b, emissive: 0x1e293b, emissiveIntensity: 0.35,
+                roughness: 0.35, metalness: 0.45, transparent: nucleusXRay, opacity: nucleusXRay ? 0.35 : 1.0
+            });
+
+            const nucRadius = totalNucleons === 1 ? 0.42 : Math.max(0.21, 0.35 - totalNucleons * 0.0005);
+            const nucGeo = new THREE.SphereGeometry(nucRadius, 14, 14);
+            const clusterR = Math.cbrt(nucleons.length) * nucRadius * 0.86;
+
+            nucleons.forEach((type, idx) => {
+                // Kesit modunda ön yarı küredeki nükleonların yarısını gizleyerek iç yapıyı göster
+                if (nucleusXRay && idx % 3 === 0) return;
+                const mesh = new THREE.Mesh(nucGeo, type === 'p' ? pMat : nMat);
+                if (nucleons.length === 1) {
+                    mesh.position.set(0, 0, 0);
+                } else {
+                    const r = clusterR * Math.cbrt((idx + 0.5) / nucleons.length);
+                    const theta = Math.acos(1 - 2 * ((idx + 0.5) / nucleons.length));
+                    const phi = Math.PI * (1 + Math.sqrt(5)) * idx;
+                    mesh.position.set(
+                        r * Math.sin(theta) * Math.cos(phi),
+                        r * Math.sin(theta) * Math.sin(phi),
+                        r * Math.cos(theta)
+                    );
+                }
+                mesh.userData.origin = mesh.position.clone();
+                nucleusGroup.add(mesh);
+            });
+
+            // Nükleer Bağlanma Enerjisi Halesi
+            const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: spriteTex.crimson, color: 0xf43f5e, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending
+            }));
+            const glowScale = Math.max(2.4, clusterR * 4.4);
+            coreGlow.scale.set(glowScale, glowScale, 1);
+            nucleusGroup.add(coreGlow);
+            atomRoot.add(nucleusGroup);
+
+            // --- 2. YARI-KLASİK KABUK MODELİ ---
+            const activeShells = computeShells(electrons, charge === 0 ? el.z : null);
+            const baseR = Math.max(2.3, clusterR + 1.5);
+            const stepR = 1.9;
+
+            const eGeo = new THREE.SphereGeometry(0.15, 12, 12);
+            const eMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const eGlowMat = new THREE.SpriteMaterial({
+                map: spriteTex.cyan, color: 0x38bdf8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending
+            });
+
+            activeShells.forEach((count, sIdx) => {
+                const r = baseR + sIdx * stepR;
+                const speed = (1.3 / Math.sqrt(sIdx + 1)) * (sIdx % 2 === 0 ? 1 : -0.9);
+
+                const ringGeo = new THREE.TorusGeometry(r, 0.018, 8, 96);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.55 });
+                const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+
+                const tiltX = Math.PI / 2 + Math.sin(sIdx * 1.6) * 0.25;
+                const tiltY = Math.cos(sIdx * 2.1) * 0.25;
+                ringMesh.rotation.set(tiltX, tiltY, 0);
+                shellOrbitMeshes.push(ringMesh);
+                shellGroup.add(ringMesh);
+
+                const pivot = new THREE.Group();
+                pivot.rotation.set(tiltX, tiltY, 0);
+                pivot.userData = { speed, radius: r };
+
+                for (let e = 0; e < count; e++) {
+                    const ang = (e / count) * Math.PI * 2;
+                    const holder = new THREE.Group();
+                    holder.position.set(Math.cos(ang) * r, Math.sin(ang) * r, 0);
+
+                    const sphere = new THREE.Mesh(eGeo, eMat);
+                    const sprite = new THREE.Sprite(eGlowMat);
+                    sprite.scale.set(0.85, 0.85, 1);
+
+                    holder.add(sphere);
+                    holder.add(sprite);
+                    pivot.add(holder);
+                }
+
+                shellPivots.push(pivot);
+                shellGroup.add(pivot);
+            });
+            atomRoot.add(shellGroup);
+
+            // --- 3. KUANTUM ORBİTAL OLASILIK BULUTU (s, p, d, f LOB GEOMETRİSİ) ---
+            if (electrons > 0) {
+                const cloudPointsCount = Math.min(4500, 900 + electrons * 38);
+                const geo = new THREE.BufferGeometry();
+                const pos = new Float32Array(cloudPointsCount * 3);
+                const col = new Float32Array(cloudPointsCount * 3);
+
+                const outerR = baseR + Math.max(0, activeShells.length - 1) * stepR;
+
+                for (let i = 0; i < cloudPointsCount; i++) {
+                    const isValencePoint = i > cloudPointsCount * 0.35;
+                    const shellIdx = isValencePoint
+                        ? activeShells.length - 1
+                        : Math.floor(Math.random() * activeShells.length);
+                    const rBase = baseR + shellIdx * stepR;
+
+                    const u = Math.random();
+                    const v = Math.random();
+                    const theta = 2 * Math.PI * u;
+                    const phi = Math.acos(2 * v - 1);
+
+                    const sinPhi = Math.sin(phi);
+                    const xDir = sinPhi * Math.cos(theta);
+                    const yDir = sinPhi * Math.sin(theta);
+                    const zDir = Math.cos(phi);
+
+                    let radialScale = 1.0;
+                    let rTone = 0.22, gTone = 0.74, bTone = 0.97; // Varsayılan s-orbital camgöbeği
+
+                    if (isValencePoint && el.block === 'p') {
+                        // p-orbital: X, Y veya Z eksenleri boyunca dambıl (2 loblu) yoğunluk
+                        const axis = i % 3;
+                        const lobe = axis === 0 ? Math.abs(xDir) : (axis === 1 ? Math.abs(yDir) : Math.abs(zDir));
+                        radialScale = 0.35 + Math.pow(lobe, 1.4) * 1.25;
+                        rTone = 0.35; gTone = 0.82; bTone = 0.98;
+                    } else if (isValencePoint && el.block === 'd') {
+                        // d-orbital: Yonca yaprağı (4 loblu) kuantum harmonik dağılımı
+                        const clover = Math.abs(Math.sin(2 * theta) * Math.pow(sinPhi, 2));
+                        radialScale = 0.4 + Math.pow(clover, 0.8) * 1.35;
+                        rTone = 0.96; gTone = 0.62; bTone = 0.04; // Kehribar/altın d-lobu
+                    } else if (isValencePoint && el.block === 'f') {
+                        // f-orbital: Çok loblu karmaşık harmoni
+                        const multiLobe = Math.abs(Math.sin(3 * theta) * Math.sin(2 * phi));
+                        radialScale = 0.45 + multiLobe * 1.35;
+                        rTone = 0.66; gTone = 0.33; bTone = 0.97; // Mor f-lobu
+                    }
+
+                    const jitter = (Math.random() + Math.random() - 1) * 0.85;
+                    const rFinal = Math.max(0.7, (rBase * radialScale) + jitter);
+
+                    pos[i * 3]     = rFinal * xDir;
+                    pos[i * 3 + 1] = rFinal * yDir;
+                    pos[i * 3 + 2] = rFinal * zDir;
+
+                    const fade = Math.min(1, rFinal / (outerR + 2));
+                    col[i * 3]     = rTone * (0.7 + fade * 0.3);
+                    col[i * 3 + 1] = gTone * (0.7 + fade * 0.3);
+                    col[i * 3 + 2] = bTone;
+                }
+
+                geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    size: 0.14,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.68,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+
+                quantumGroup.add(new THREE.Points(geo, mat));
+            }
+            atomRoot.add(quantumGroup);
+
+            // --- 4. RADYOAKTİF BOZUNMA SİMÜLASYONU GRUBU ---
+            atomRoot.add(decayGroup);
+            atomRoot.add(excitationGroup);
+
+            applyVisualModeVisibility();
+            scene.add(atomRoot);
+        }
+
+        function applyVisualModeVisibility() {
+            if (!quantumGroup || !shellGroup || !decayGroup) return;
+            quantumGroup.visible = (simVisualMode === 'quantum');
+            shellGroup.visible   = (simVisualMode === 'shell' || simVisualMode === 'decay');
+            decayGroup.visible   = (simVisualMode === 'decay');
+        }
+
+        // Radyoaktif Alfa (He-4 Çekirdeği) veya Beta (e-) Parçacığı Fırlat
+        function spawnDecayEvent() {
+            if (!activeElement || !decayGroup) return;
+            const isHeavy = activeElement.z >= 82;
+            const group = new THREE.Group();
+
+            if (isHeavy) {
+                // Alfa Parçacığı (2 Proton + 2 Nötron Kümesi)
+                const pM = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+                const nM = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+                const g = new THREE.SphereGeometry(0.18, 10, 10);
+                const offsets = [[-0.12, 0.1, 0], [0.12, -0.1, 0], [0, 0.1, 0.12], [0, -0.1, -0.12]];
+                offsets.forEach((off, i) => {
+                    const m = new THREE.Mesh(g, i < 2 ? pM : nM);
+                    m.position.set(...off);
+                    group.add(m);
+                });
+                document.getElementById('tele-event').innerText = "OLAY: ALFA (α) BOZUNMASI [⁴He²⁺ EMİSYONU]";
+            } else {
+                // Beta-Eksi Parçacığı (Yüksek Hızlı Elektron)
+                const bMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.14, 10, 10),
+                    new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+                );
+                group.add(bMesh);
+                document.getElementById('tele-event').innerText = "OLAY: BETA (β⁻) BOZUNMASI [e⁻ + ν̄_e]";
+            }
+
+            const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+            group.userData = { velocity: dir.multiplyScalar(isHeavy ? 8.5 : 14.0), age: 0 };
+            decayGroup.add(group);
+            decayParticles.push(group);
+        }
+
+        // Foton Uyarımı (Excitation) ve Karakteristik Dalga Boyunda Emisyon
+        function triggerPhotonExcitation() {
+            if (!activeElement || !excitationGroup) return;
+            const lambda = activeElement.spectrum[Math.floor(Math.random() * activeElement.spectrum.length)] || 589;
+            const hexColor = wavelengthToRGB(lambda);
+
+            // Dış kabuktan rastgele bir elektron seç
+            const outerPivot = shellPivots[shellPivots.length - 1];
+            const targetRadius = outerPivot ? outerPivot.userData.radius : 3.5;
+
+            // 1. Gelen Foton Paketi (Dışarıdan çekirdeğe/elektrona doğru)
+            const startDir = new THREE.Vector3(1, 0.4, 0.6).normalize();
+            const incomingSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: spriteTex.amber, color: 0xfbbf24, transparent: true, blending: THREE.AdditiveBlending
+            }));
+            incomingSprite.scale.set(1.4, 1.4, 1);
+            incomingSprite.position.copy(startDir).multiplyScalar(targetRadius + 8);
+
+            photonPackets.push({
+                mesh: incomingSprite,
+                phase: 'incoming',
+                dir: startDir,
+                targetR: targetRadius,
+                lambda,
+                hexColor,
+                timer: 0
+            });
+
+            excitationGroup.add(incomingSprite);
+            document.getElementById('tele-event').innerText = `OLAY: FOTON SOĞURULMASI → UYARILMA (λ = ${lambda} nm)`;
+        }
+
+        const simClock = new THREE.Clock();
+        let decaySpawnTimer = 0;
+
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+            if (!is3DReady) return;
+
+            const dt = simClock.getDelta();
+            const elapsed = simClock.getElapsedTime();
+            controls.update();
+
+            if (!simPaused && atomRoot) {
+                const effDt = dt * simSpeed;
+
+                // Yarı-Klasik Kabuk Dönüşü
+                shellPivots.forEach(p => {
+                    p.rotation.z += p.userData.speed * effDt * 1.7;
+                });
+
+                // Kuantum Bulutu Yavaş Salınımı
+                if (quantumGroup && quantumGroup.visible) {
+                    quantumGroup.rotation.y += 0.18 * effDt;
+                    quantumGroup.rotation.z += 0.06 * effDt;
+                }
+
+                // Çekirdek Termal/Kuantum Titreşimi
+                if (nucleusGroup) {
+                    nucleusGroup.rotation.y += 0.25 * effDt;
+                    nucleusGroup.children.forEach((child, idx) => {
+                        if (child.userData && child.userData.origin) {
+                            const j = 0.02;
+                            child.position.x = child.userData.origin.x + Math.sin(elapsed * 20 + idx) * j;
+                            child.position.y = child.userData.origin.y + Math.cos(elapsed * 18 + idx * 1.4) * j;
+                        }
+                    });
+                }
+
+                // Radyoaktif Bozunma Parçacık Güncellemesi
+                if (simVisualMode === 'decay') {
+                    decaySpawnTimer += effDt;
+                    if (decaySpawnTimer > 1.1) {
+                        decaySpawnTimer = 0;
+                        spawnDecayEvent();
+                    }
+                }
+                for (let i = decayParticles.length - 1; i >= 0; i--) {
+                    const p = decayParticles[i];
+                    p.userData.age += effDt;
+                    p.position.addScaledVector(p.userData.velocity, effDt);
+                    if (p.userData.age > 2.2) {
+                        decayGroup.remove(p);
+                        decayParticles.splice(i, 1);
+                    }
+                }
+
+                // Foton Uyarımı & Spektral Emisyon Animasyonu
+                for (let i = photonPackets.length - 1; i >= 0; i--) {
+                    const pkt = photonPackets[i];
+                    pkt.timer += effDt;
+
+                    if (pkt.phase === 'incoming') {
+                        pkt.mesh.position.addScaledVector(pkt.dir, -16 * effDt);
+                        if (pkt.mesh.position.length() <= pkt.targetR) {
+                            // Elektron üst kabuğa sıçrar (yarıçap geçici genişler)
+                            pkt.phase = 'excited';
+                            pkt.timer = 0;
+                            pkt.mesh.material.color.set(pkt.hexColor);
+                            pkt.mesh.scale.set(2.2, 2.2, 1);
+                            const outer = shellPivots[shellPivots.length - 1];
+                            if (outer) outer.scale.set(1.22, 1.22, 1.22);
+                        }
+                    } else if (pkt.phase === 'excited') {
+                        if (pkt.timer > 0.45) {
+                            // Temel hale dönüş ve spektral foton yayılımı
+                            pkt.phase = 'emitting';
+                            pkt.timer = 0;
+                            pkt.emitDir = new THREE.Vector3(-0.7, 0.6, 0.4).normalize();
+                            const outer = shellPivots[shellPivots.length - 1];
+                            if (outer) outer.scale.set(1, 1, 1);
+                            document.getElementById('tele-event').innerText = `EMİSYON: λ = ${pkt.lambda} nm FOTON YAYILDI`;
+                        }
+                    } else if (pkt.phase === 'emitting') {
+                        pkt.mesh.position.addScaledVector(pkt.emitDir, 15 * effDt);
+                        pkt.mesh.material.opacity = Math.max(0, 1 - pkt.timer * 0.9);
+                        if (pkt.timer > 1.1) {
+                            excitationGroup.remove(pkt.mesh);
+                            photonPackets.splice(i, 1);
+                        }
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * =========================================================================
+         * 6. 3B SİMÜLATÖR UI VE SPEKTRUM KANVASI
+         * =========================================================================
+         */
+        function openSimulator(el) {
+            activeElement = el;
+            ionCharge = 0;
+
+            const modal = document.getElementById('simulator-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+
+            if (!is3DReady) init3DEngine();
+            onCanvasResize();
+
+            // Radyoaktif elementlerde kullanıcıya bilgi ver
+            document.getElementById('tele-event').innerText = el.isRadioactive
+                ? "UYARI: RADYOAKTİF İZOTOP (KARARSIZ ÇEKİRDEK)"
+                : "DURUM: TEMEL HAL (GROUND STATE)";
+
+            updateSimulatorPanel();
+            constructAtomScene(el, 0);
+            setCameraPreset('isometric');
+        }
+
+        function closeSimulator() {
+            const modal = document.getElementById('simulator-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.style.overflow = '';
+            activeElement = null;
+        }
+
+        function stepElement(delta) {
+            if (!activeElement) return;
+            let nextZ = activeElement.z + delta;
+            if (nextZ < 1) nextZ = 118;
+            if (nextZ > 118) nextZ = 1;
+            openSimulator(elements[nextZ - 1]);
+        }
+
+        function setCameraPreset(preset) {
+            if (!activeElement || !camera || !controls) return;
+            const shells = activeElement.shells.length;
+            const d = Math.max(9.5, 6.2 + shells * 3.0);
+
+            if (preset === 'isometric') {
+                camera.position.set(d * 0.85, d * 0.55, d);
+            } else if (preset === 'nucleus') {
+                camera.position.set(2.4, 1.5, 2.8);
+            } else if (preset === 'plane') {
+                camera.position.set(0, d * 1.35, 0.01);
+            }
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        function setSimVisualMode(mode) {
+            simVisualMode = mode;
+            ['quantum', 'shell', 'decay'].forEach(m => {
+                const btn = document.getElementById(`sim-mode-${m}`);
+                if (m === mode) {
+                    btn.className = "px-2.5 py-1 rounded-[2px] bg-sky-900/80 text-sky-200 border border-sky-500/60 font-semibold transition";
+                } else {
+                    btn.className = "px-2.5 py-1 rounded-[2px] text-slate-400 hover:text-slate-200 transition";
+                }
+            });
+            applyVisualModeVisibility();
+        }
+
+        function toggleNucleusXRay() {
+            nucleusXRay = document.getElementById('chk-xray').checked;
+            if (activeElement) constructAtomScene(activeElement, ionCharge);
+        }
+
+        function toggleCoordinateAxes() {
+            showAxes = document.getElementById('chk-axes').checked;
+            if (axesHelper) axesHelper.visible = showAxes;
+        }
+
+        function toggleSimPause() {
+            simPaused = !simPaused;
+            document.getElementById('btn-sim-pause').innerText = simPaused ? "▶" : "❚❚";
+        }
+
+        document.getElementById('sim-speed').addEventListener('input', e => {
+            simSpeed = parseFloat(e.target.value);
+            document.getElementById('sim-speed-label').innerText = `${simSpeed.toFixed(1)}x`;
+        });
+
+        function switchSideTab(tab) {
+            ['quantum', 'properties', 'ionization'].forEach(t => {
+                const btn = document.getElementById(`stab-${t}`);
+                const panel = document.getElementById(`scontent-${t}`);
+                if (t === tab) {
+                    btn.className = "py-2 text-sky-400 border-b-2 border-sky-400 font-semibold transition";
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = "py-2 text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition";
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        // Görünür Işık Emisyon Spektrumu Çizimi (380nm - 750nm)
+        function drawEmissionSpectrum(wavelengths) {
+            const canvas = document.getElementById('spectrum-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.clientWidth || 380;
+            const h = canvas.height = 22;
+
+            // Siyah arka plan
+            ctx.fillStyle = '#030508';
+            ctx.fillRect(0, 0, w, h);
+
+            // Çok silik referans spektrum bandı
+            const bgGrad = ctx.createLinearGradient(0, 0, w, 0);
+            bgGrad.addColorStop(0.0, 'rgba(139, 92, 246, 0.08)');
+            bgGrad.addColorStop(0.25, 'rgba(59, 130, 246, 0.08)');
+            bgGrad.addColorStop(0.45, 'rgba(16, 185, 129, 0.08)');
+            bgGrad.addColorStop(0.65, 'rgba(234, 179, 8, 0.08)');
+            bgGrad.addColorStop(1.0, 'rgba(239, 68, 68, 0.08)');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Elementin karakteristik emisyon çizgileri
+            wavelengths.forEach(nm => {
+                if (nm < 380 || nm > 760) return;
+                const x = ((nm - 380) / (760 - 380)) * w;
+                const color = wavelengthToRGB(nm);
+
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+
+                // Hafif spektral parlama
+                ctx.fillStyle = color + '44';
+                ctx.fillRect(x - 2, 0, 4, h);
+            });
+
+            document.getElementById('spectrum-peaks').innerText = `λ: ${wavelengths.join(', ')} nm`;
+        }
+
+        function updateSimulatorPanel() {
+            const el = activeElement;
+            if (!el) return;
+
+            const eCount = Math.max(0, el.z - ionCharge);
+            const activeShells = computeShells(eCount, ionCharge === 0 ? el.z : null);
+            const phase = getThermodynamicPhase(el, currentTempK);
+
+            // Üst HUD
+            document.getElementById('hud-z').innerText = `Z=${el.z}`;
+            document.getElementById('hud-name').innerText = `${el.name} (${el.symbol})`;
+            document.getElementById('hud-sub').innerText = `${el.mass} u • ${el.block}-bloku`;
+
+            // Sağ Panel Künye
+            const badge = document.getElementById('side-badge');
+            badge.className = `w-14 h-14 flex flex-col items-center justify-center border border-slate-600 rounded-[2px] ${categoryInfo[el.category].cls}`;
+            document.getElementById('side-z').innerText = el.z;
+            document.getElementById('side-symbol').innerText = el.symbol;
+            document.getElementById('side-mass').innerText = typeof el.mass === 'number' ? el.mass.toFixed(2) : el.mass;
+
+            document.getElementById('side-name').innerText = el.name;
+            document.getElementById('side-phase').innerText = phase.label;
+            document.getElementById('side-meta').innerText = `${el.category} • Periyot ${el.period} • Grup ${el.group}`;
+            document.getElementById('side-config').innerText = formatElectronConfig(eCount, ionCharge === 0 ? el.z : null);
+
+            // Spektrum Çiz
+            drawEmissionSpectrum(el.spectrum);
+
+            // Sekme 1: Kuantum & Kabuk
+            document.getElementById('q-shells-str').innerText = activeShells.length ? activeShells.join(', ') : '0';
+            const letters = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+            const grid = document.getElementById('q-shells-grid');
+            grid.innerHTML = '';
+            letters.forEach((l, i) => {
+                const cnt = activeShells[i] || 0;
+                const cell = document.createElement('div');
+                cell.className = `p-1.5 border rounded-[2px] ${cnt > 0 ? 'bg-sky-950/50 border-sky-700/70 text-white' : 'bg-obsidian-950 border-slate-800/70 text-slate-600'}`;
+                cell.innerHTML = `<div class="text-[9px] text-slate-400">${l} (n=${i+1})</div><div class="text-xs font-bold mt-0.5">${cnt}</div>`;
+                grid.appendChild(cell);
+            });
+
+            const orbLabels = {
+                s: "s-orbitali (Küresel simetrik olasılık bulutu)",
+                p: "p-orbitali (X/Y/Z eksenlerinde dambıl lobları)",
+                d: "d-orbitali (4 loblu yonca yaprağı geometrisi)",
+                f: "f-orbitali (Çok loblu kompleks kuantum harmonikleri)"
+            };
+            document.getElementById('q-orbital-type').innerText = orbLabels[el.block];
+
+            const neutrons = Math.max(0, Math.round(el.mass) - el.z);
+            document.getElementById('m-z').innerText = el.z;
+            document.getElementById('m-n').innerText = neutrons;
+            document.getElementById('m-ie').innerText = `${el.ie} kJ/mol`;
+            document.getElementById('m-rad').innerText = `${el.radius} pm`;
+
+            document.getElementById('m-summary').innerText =
+                `${el.name} (${el.symbol}), atom numarası ${el.z} olan ve ${el.period}. periyodun ${el.block}-blokunda yer alan bir ${el.category.toLowerCase()} elementidir. ` +
+                `${el.isRadioactive ? 'Kararsız çekirdek yapısına sahip radyoaktif bir elementtir.' : 'Kararlı izotoplara sahiptir.'}`;
+
+            // Sekme 2: Fiziksel Veriler
+            const fmtT = k => k !== null ? `${k} K (${(k - 273.15).toFixed(1)} °C)` : "Ölçülmemiş";
+            document.getElementById('p-mass').innerText = `${el.mass} u`;
+            document.getElementById('p-melt').innerText = fmtT(el.meltK);
+            document.getElementById('p-boil').innerText = fmtT(el.boilK);
+            document.getElementById('p-density').innerText = el.density !== null ? `${el.density} g/cm³` : "Ölçülmemiş";
+            document.getElementById('p-en').innerText = el.en !== null ? el.en.toFixed(2) : "N/A";
+            document.getElementById('p-ie').innerText = `${el.ie} kJ/mol`;
+            document.getElementById('p-rad').innerText = `${el.radius} pm`;
+            document.getElementById('p-pos').innerText = `${el.block}-bloku / ${el.period} / ${el.group}`;
+            document.getElementById('p-year').innerText = el.year;
+            updateSidePanelPhase();
+
+            // Sekme 3: İyonizasyon
+            updateIonPanel();
+        }
+
+        function updateSidePanelPhase() {
+            if (!activeElement) return;
+            const ph = getThermodynamicPhase(activeElement, currentTempK);
+            document.getElementById('side-phase').innerText = ph.label;
+            document.getElementById('p-phase-note').innerHTML =
+                `Mevcut laboratuvar sıcaklığı <strong>${currentTempK} K</strong> (${(currentTempK - 273.15).toFixed(1)} °C) iken ${activeElement.name} elementinin termodinamik fazı: <strong class="text-sky-300">${ph.label}</strong>.`;
+        }
+
+        // İyonizasyon Kontrolleri
+        document.getElementById('ion-slider').addEventListener('input', e => {
+            setIonCharge(parseInt(e.target.value, 10));
+        });
+
+        function adjustIonCharge(delta) {
+            setIonCharge(ionCharge + delta);
+        }
+
+        function setIonCharge(newCharge) {
+            if (!activeElement) return;
+            const clamped = Math.max(-4, Math.min(6, newCharge));
+            if (activeElement.z - clamped < 0) return;
+
+            ionCharge = clamped;
+            document.getElementById('ion-slider').value = ionCharge;
+            updateSimulatorPanel();
+            constructAtomScene(activeElement, ionCharge);
+        }
+
+        function updateIonPanel() {
+            const el = activeElement;
+            if (!el) return;
+            const eCount = Math.max(0, el.z - ionCharge);
+            const shells = computeShells(eCount, ionCharge === 0 ? el.z : null);
+            const qStr = ionCharge > 0 ? `+${ionCharge}` : `${ionCharge}`;
+
+            document.getElementById('ion-title').innerText =
+                ionCharge === 0 ? `${el.symbol}⁰ (Nötr Atom)` : `${el.symbol}${qStr} (${ionCharge > 0 ? 'Katyon' : 'Anyon'})`;
+            document.getElementById('ion-badge').innerText = `Q = ${qStr} e`;
+            document.getElementById('ion-slider-val').innerText = qStr;
+            document.getElementById('ion-p').innerText = el.z;
+            document.getElementById('ion-e').innerText = eCount;
+            document.getElementById('ion-cfg').innerText = shells.length ? shells.join('-') : '0';
+            document.getElementById('ion-lambda').innerText = `${el.spectrum[0] || 589} nm`;
+        }
+
+        // Klavye Kısayolları
+        window.addEventListener('keydown', e => {
+            if (!activeElement) return;
+            if (e.key === 'Escape') closeSimulator();
+            if (e.key === 'ArrowRight') stepElement(1);
+            if (e.key === 'ArrowLeft') stepElement(-1);
+        });
+
+        // Başlangıç Yüklemesi
+        window.addEventListener('DOMContentLoaded', () => {
+            initCategoryButtons();
+            renderMatrix();
+        });
+    </script>
+</body>
+</html>
